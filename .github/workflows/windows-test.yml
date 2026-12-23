@@ -1,0 +1,29 @@
+# Builds the risk-test pet on Windows. Started by hand only.
+name: Windows risk test
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install uv
+      - run: uv sync --locked
+      - run: uv run --no-sync python spikes/package.py
+      - name: Start the packaged pet and check that it runs and reports
+        shell: pwsh
+        run: |
+          $p = Start-Process spikes/dist/PetTest/PetTest.exe -ArgumentList '--seconds','8','--log','cpu.json' -PassThru
+          if (-not $p.WaitForExit(40000)) { $p.Kill(); throw 'The pet did not close' }
+          if ($p.ExitCode -ne 0) { throw "Exit code $($p.ExitCode)" }
+          Get-Content cpu.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PetTest-Windows
+          path: spikes/dist/PetTest
+          retention-days: 14

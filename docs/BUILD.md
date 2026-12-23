@@ -75,6 +75,25 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 | **6 The cast** | All 30 pets, all clips, personality, first launch, Community |
 | **7 Ready for friends** | DMG, Windows installer, install guide |
 
+## Risk test results, Mac, 23 December 2026
+
+`spikes/check_mac.py`, 9 of 9 checks passed on the **packaged** app (macOS 27.2.1, one screen).
+
+| Question | Result |
+|---|---|
+| Floats above windows without taking focus | Yes |
+| Click on the pet reaches it; click beside it goes behind | Yes, using the fallback: click-through is switched as the pointer enters and leaves the visible pet, checked 20 times a second |
+| Stays on a dragged window | Yes. Typical slip 5 points, worst 27, at up to 2,659 points a second |
+| Processor use, one core | 0.6% standing, 3.4% walking, 5.3% on a moving window |
+| Packaged size | 80 MB |
+
+**Lessons for the real app**
+- Check windows slowly at rest, and quickly from the moment a mouse button goes down. Without that, the pet lagged 58 points at the start of a drag.
+- While walking, read the window list 10 times a second, not on every step.
+- Keep the `NSWindow` settings in `float_on_top`.
+
+**Not proven yet:** Windows; a second screen; several desktops (Spaces) and full-screen apps; a person clicking and dragging with a real mouse. The click check asked macOS which window would receive the click, and sent none.
+
 ## Rules for the code
 
 - `engine/` has no Qt and no system code, so it can be tested without a screen.
