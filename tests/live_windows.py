@@ -48,7 +48,7 @@ QTimer.singleShot(30000, app.quit); app.exec()
 def main(out: Path, ride_only: bool) -> None:
     import tempfile
     os.environ["PETAPP_DATA"] = tempfile.mkdtemp()
-    Path(os.environ["PETAPP_DATA"], "settings.json").write_text(json.dumps({"version": 2, "pets": {
+    Path(os.environ["PETAPP_DATA"], "settings.json").write_text(json.dumps({"version": 2, "quiet": {"on": False}, "pets": {
         "tabby": {"out": True, "x": 520, "y": 380}, "shiba": {"out": True, "x": 200, "y": 700},
         "ninja-apprentice": {"out": True, "x": 1250, "y": 700}}}))
     helper = subprocess.Popen([sys.executable, "-c", TARGET], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)

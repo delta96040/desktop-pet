@@ -31,7 +31,8 @@ def seconds_used(pid: int) -> float:
 
 def run(level: str, data: Path) -> subprocess.Popen:
     data.mkdir()
-    (data / "settings.json").write_text(json.dumps({"version": 1, "level": level, "x": 300 if level == "Calm" else 900, "y": 300}))
+    (data / "settings.json").write_text(json.dumps({"version": 2, "quiet": {"on": False}, "pets": {"tabby": {
+        "out": True, "level": level, "x": 300 if level == "Calm" else 900, "y": 300}}}))
     return subprocess.Popen(APP, env={**os.environ, "PYTHONPATH": str(ROOT / "src"), "PETAPP_DATA": str(data)})
 
 

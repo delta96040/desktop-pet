@@ -12,7 +12,9 @@ from petapp.platform import system
 FAST = 0.008          # a window is being dragged
 FALLING = 0.095       # about to land on something
 RIDING = 0.2          # on a window that isn't moving
-FLOOR = 0.5           # nobody is on a window
+SEEKING = 0.5         # on the floor, off to climb something
+NEVER = float("inf")  # sitting or walking on the floor: windows make no difference
+TICK = 0.1            # how often to ask the pets what they need. Costs almost nothing
 PRESSED_FOR = 0.6     # how long to stay fast after the button goes down with nothing moving
 MOVED_FOR = 0.4
 
@@ -54,15 +56,17 @@ class Watcher(QObject):
         if now - self.looked >= every - 0.002:
             self.looked = now
             self.look(now)
-        # On a window, check the mouse button often. That costs almost nothing.
-        self.timer.start(max(1, round(1000 * min(every, 0.05 if riding else every))))
+        # On a window, check the mouse button often, to be quick when a drag begins
+        self.timer.start(max(1, round(1000 * min(every, 0.05 if riding else TICK))))
 
     def pace(self, now: float, riding: bool, pets: list[Pet]) -> float:
         if riding and (now - self.moved < MOVED_FOR or (self.down and now - self.pressed < PRESSED_FOR)):
             return FAST
         if any(p.body.state == "air" for p in pets):
             return FALLING
-        return RIDING if riding else FLOOR
+        if riding:
+            return RIDING
+        return SEEKING if any(p.brain.plan.act == "climb" for p in pets) else NEVER
 
     def look(self, now: float) -> None:
         found = system.windows()

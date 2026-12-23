@@ -98,9 +98,19 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 
 - **0 Risk test:** passed on Mac. The Windows version builds on GitHub, and starts and closes there. **A person still has to try it on a real PC** (`spikes/WINDOWS-TEST.md`).
 - **1 One pet:** done on Mac. The tabby stands, walks, sits, sleeps, can be stroked, picked up and thrown, and remembers its place. 32 tests, plus `tests/live_mac.py` on the packaged app: 0.6% of one core when Calm, 3.5% when Playful. The menus so far hold only what works.
+- **2 Windows as terrain:** done on Mac, and checked on GitHub's Windows computer (`tests/live_ride.py`: lands on a real window, rides it, falls when it closes). Pets walk along visible window tops, climb sides, jump up to 200 points to catch a window, hang from the bottom, and hop off. Up to three out: tabby, Shiba, ninja.
+- **3 Quiet Engine:** done on Mac. 90 tests, and `tests/live_quiet.py` 6 of 6. Load from `tests/live_load.py`: 0.9% sitting, 4.5 to 4.8% walking. That is close to the 5% limit, so measure again after every milestone. `engine/quiet.py` decides everything; `platform/` only reports. "Stay quiet while I work" starts on, as in the approved mockup, and is in the menu bar menu until Settings exists.
 - All ten moves exist for the shared body. Pets 1, 2, 5, 17 and 25 were looked at. Still to do: the rest, and the five with their own bodies.
 - Pet pictures now come from `art/pets3d.js`, not the mockup copy.
-- **Watch:** Playful is close to the 5% limit, and milestone 2 adds work.
+
+**Lessons**
+- Reading the window list costs about 2 ms on this Mac. Don't look at all for pets sitting or walking on the floor; every 0.5 s for one off to climb, 0.2 s on a window, 0.1 s in the air, 8 ms while a window moves.
+- Full screen on Mac: `currentSystemPresentationOptions` says nothing about other apps, so `full_screen()` reads the space type through SkyLight, a private, read-only call. If it's missing, a simpler check takes over, which can't tell full screen from an enlarged window with a hidden Dock. A Mac App Store version couldn't use it.
+- Windows has no plain key count. "Input happened and the mouse stayed still" counts as typing. Scrolling can look like typing.
+- ⌥⌘P is also Finder's shortcut for its path bar. Ours wins while the app runs. Must be changeable in Settings (milestone 6).
+- Live tests use small windows that say they close by themselves, and photograph only our own windows. The user works in full-screen apps and closes anything in the way.
+
+**Not proven yet:** a person dragging, throwing and pressing the shortcut; a second screen; the Windows app on a real PC.
 
 ## Rules for the code
 

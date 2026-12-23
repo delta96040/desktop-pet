@@ -1,4 +1,4 @@
-"""Runs the real app beside one real window: land on it, ride it, fall when it closes. About 12 seconds.
+"""Runs the real app beside one real window: land on it, ride it, fall when it closes. About 13 seconds.
 
 Made for GitHub's Windows computer, where nobody can watch. Exits with 1 if anything is wrong.
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 os.environ["PETAPP_DATA"] = tempfile.mkdtemp()
 Path(os.environ["PETAPP_DATA"], "settings.json").write_text(json.dumps(
-    {"version": 2, "pets": {"tabby": {"out": True, "x": 420, "y": 250, "level": "Still"}}}))
+    {"version": 2, "quiet": {"on": False}, "pets": {"tabby": {"out": True, "x": 420, "y": 250, "level": "Still"}}}))
 TARGET = """
 import sys
 from PySide6.QtWidgets import QApplication, QWidget
@@ -59,6 +59,25 @@ def rode() -> None:
 
 def fell() -> None:
     check("falls when it closes", pet.body.state == "ground" and pet.body.host is None)
+    if sys.platform != "win32":
+        qt.quit()                                 # only press real keys where nobody is typing
+        return
+    press_shortcut()
+    QTimer.singleShot(800, hidden)
+
+
+def press_shortcut() -> None:
+    import ctypes
+    keys = (0x11, 0x12, 0x50)                     # Ctrl, Alt, P
+    for k in keys:
+        ctypes.windll.user32.keybd_event(k, 0, 0, 0)
+    for k in reversed(keys):
+        ctypes.windll.user32.keybd_event(k, 0, 2, 0)
+
+
+def hidden() -> None:
+    check("Ctrl+Alt+P hides it", not window.isVisible() and app.verdict.hidden == "asked")
+    print("signals:", system.keys_pressed(), round(system.idle_seconds(), 1), system.front_app(), system.full_screen())
     qt.quit()
 
 
@@ -66,4 +85,4 @@ for at, what in ((2, landed), (5, rode), (8.5, fell)):
     QTimer.singleShot(int(at * 1000), what)
 qt.exec()
 helper.kill()
-sys.exit(0 if len(good) == 4 and all(good) else 1)
+sys.exit(0 if len(good) == (5 if sys.platform == "win32" else 4) and all(good) else 1)

@@ -44,21 +44,37 @@ def tray_icon(mac: bool = sys.platform == "darwin") -> QIcon:
     return icon
 
 
+WHY_HIDDEN = {"full screen": "Hidden while an app fills the screen", "app": "Hidden while this app is in front"}
+
+
 class Tray(QSystemTrayIcon):
-    def __init__(self, names: dict[str, str], toggle: Callable[[str], None], quit_app: Callable[[], None]) -> None:
+    def __init__(self, names: dict[str, str], hide_keys: str, toggle: Callable[[str], None], hide: Callable[[], None],
+                 quiet: Callable[[bool], None], quit_app: Callable[[], None]) -> None:
         super().__init__(tray_icon())
         self.setToolTip("Desktop pets")
-        self.names, self.menu = names, QMenu()
+        self.names, self.hide_keys, self.menu = names, hide_keys, QMenu()
+        self.why = self.menu.addAction("")
+        self.why.setEnabled(False)
         self.lines = {pet_id: self.menu.addAction("", lambda pet_id=pet_id: toggle(pet_id)) for pet_id in names}
         self.full = self.menu.addAction("Send one home to bring out another")
         self.full.setEnabled(False)
         self.menu.addSeparator()
+        self.hide_line = self.menu.addAction("", hide)
+        self.quiet_line = self.menu.addAction("Stay quiet while I work")
+        self.quiet_line.setCheckable(True)
+        self.quiet_line.triggered.connect(quiet)
+        self.menu.addSeparator()
         self.menu.addAction("Quit", quit_app)
         self.setContextMenu(self.menu)
 
-    def show_state(self, out: set[str], full: bool) -> None:
+    def show_state(self, out: set[str], full: bool, hidden: str, quiet: bool) -> None:
+        self.why.setText(WHY_HIDDEN.get(hidden, ""))
+        self.why.setVisible(hidden in WHY_HIDDEN and bool(out))
         for pet_id, line in self.lines.items():
             name = self.names[pet_id]
             line.setText(f"Send {name} home" if pet_id in out else f"Bring {name} out")
             line.setEnabled(pet_id in out or not full)
         self.full.setVisible(full and len(out) < len(self.names))
+        self.hide_line.setText(f"{'Show' if hidden == 'asked' else 'Hide'} all pets ({self.hide_keys})")
+        self.hide_line.setEnabled(bool(out) and hidden in ("", "asked"))
+        self.quiet_line.setChecked(quiet)

@@ -1,7 +1,10 @@
 """Windows."""
 import ctypes
+from collections.abc import Callable
 from ctypes import wintypes
+from pathlib import PureWindowsPath
 
+from PySide6.QtCore import QAbstractNativeEventFilter
 from PySide6.QtGui import QGuiApplication
 
 from petapp.engine.world import Rect, Window
@@ -18,6 +21,10 @@ user32.EnumWindows.argtypes = [_Each, wintypes.LPARAM]
 CLOAKED, REAL_EDGES = 14, 9
 EXSTYLE, TRANSPARENT, TOOL, NOACTIVATE = -20, 0x20, 0x80, 0x08000000
 SPI_GETCLIENTAREAANIMATION = 0x1042
+
+
+USUAL_APPS = ["powerpnt.exe", "zoom.exe"]
+HIDE_KEYS = "Ctrl+Alt+P"
 
 
 def start() -> None:
@@ -73,6 +80,104 @@ def windows() -> list[Window]:
 
 def button_down() -> bool:
     return bool(user32.GetAsyncKeyState(1) & 0x8000)
+
+
+# --- staying quiet ---
+class _LastInput(ctypes.Structure):
+    _fields_ = [("size", wintypes.UINT), ("tick", wintypes.DWORD)]
+
+
+class _Monitor(ctypes.Structure):
+    _fields_ = [("size", wintypes.DWORD), ("all", wintypes.RECT), ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
+
+
+kernel32, shell32 = ctypes.windll.kernel32, ctypes.windll.shell32
+user32.GetForegroundWindow.restype = wintypes.HWND
+user32.MonitorFromWindow.argtypes, user32.MonitorFromWindow.restype = [wintypes.HWND, wintypes.DWORD], wintypes.HMONITOR
+user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(_Monitor)]
+user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+kernel32.GetTickCount.restype = wintypes.DWORD
+kernel32.OpenProcess.argtypes, kernel32.OpenProcess.restype = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD], wintypes.HANDLE
+kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+BUSY_STATES = (2, 3, 4)                                 # full-screen app, full-screen game, presentation
+DESKTOP_KINDS = ("Progman", "WorkerW", "Shell_TrayWnd")
+_typing = {"tick": 0, "at": (0, 0), "count": 0}
+
+
+def _last_input() -> int:
+    info = _LastInput(ctypes.sizeof(_LastInput))
+    user32.GetLastInputInfo(ctypes.byref(info))
+    return info.tick
+
+
+def keys_pressed() -> int:
+    """Windows has no plain key count, and watching keys would look like spying.
+    Something was pressed, yet the mouse stayed still: that is counted as typing."""
+    tick, at = _last_input(), wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(at))
+    place = (at.x, at.y)
+    if tick != _typing["tick"] and place == _typing["at"] and not button_down():
+        _typing["count"] += 1
+    _typing["tick"], _typing["at"] = tick, place
+    return _typing["count"]
+
+
+def idle_seconds() -> float:
+    return ((kernel32.GetTickCount() - _last_input()) & 0xFFFFFFFF) / 1000
+
+
+def front_app() -> str:
+    """The program's file name, such as zoom.exe."""
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
+    process = kernel32.OpenProcess(0x1000, False, pid.value)   # may ask its name, nothing more
+    if not process:
+        return ""
+    size = wintypes.DWORD(1024)
+    path = ctypes.create_unicode_buffer(size.value)
+    found = kernel32.QueryFullProcessImageNameW(process, 0, path, ctypes.byref(size))
+    kernel32.CloseHandle(process)
+    return PureWindowsPath(path.value).name.lower() if found else ""
+
+
+def full_screen() -> bool:
+    state = ctypes.c_int(0)
+    if shell32.SHQueryUserNotificationState(ctypes.byref(state)) == 0 and state.value in BUSY_STATES:
+        return True
+    front, kind = user32.GetForegroundWindow(), ctypes.create_unicode_buffer(64)
+    if not front or (user32.GetClassNameW(front, kind, 64) and kind.value in DESKTOP_KINDS):
+        return False
+    r, m = wintypes.RECT(), _Monitor(ctypes.sizeof(_Monitor))
+    user32.GetWindowRect(front, ctypes.byref(r))
+    user32.GetMonitorInfoW(user32.MonitorFromWindow(front, 2), ctypes.byref(m))
+    a = m.all
+    # A maximised window sticks out past the screen, but leaves the taskbar's strip free
+    return (r.left, r.top, r.right, r.bottom) == (a.left, a.top, a.right, a.bottom)
+
+
+class _HotkeyFilter(QAbstractNativeEventFilter):
+    def __init__(self, pressed: Callable[[], None]) -> None:
+        super().__init__()
+        self.pressed = pressed
+
+    def nativeEventFilter(self, _kind, message):
+        if wintypes.MSG.from_address(int(message)).message == WM_HOTKEY:
+            self.pressed()
+        return False, 0
+
+
+_kept: list = []
+WM_HOTKEY, CTRL_ALT_ONCE = 0x0312, 0x4003
+
+
+def hide_hotkey(pressed: Callable[[], None]) -> bool:
+    """Windows tells us about this one shortcut only. We see no other keys."""
+    _kept.append(_HotkeyFilter(pressed))
+    QGuiApplication.instance().installNativeEventFilter(_kept[-1])
+    return bool(user32.RegisterHotKey(None, 1, CTRL_ALT_ONCE, ord("P")))
 
 
 def popup(_items: list[Item], _x: float, _y: float) -> bool:

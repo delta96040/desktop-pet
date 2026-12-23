@@ -9,6 +9,7 @@ from petapp.engine.travel import Travel
 from petapp.engine.world import World
 
 SQUASH = 0.22  # seconds
+MOODS = {"typing": "tap", "listening": "idle", "settled": "sit", "away": "sleep"}  # set by the Quiet Engine
 
 
 class Pet(Travel):
@@ -22,6 +23,7 @@ class Pet(Travel):
         self.flip, self.calm_motion = False, False
         self.swing = self.spin = 0.0              # held: angle in degrees, and how fast it changes
         self.squash, self.weight = 0.0, 0.0       # landing: seconds left, and how hard
+        self.mood, self.pleased = "", 0.0         # pleased: seconds of cheering left
         self.player.play("fall")
 
     # what people do to it
@@ -42,7 +44,16 @@ class Pet(Travel):
     def stroke(self) -> None:
         """Someone clicked it kindly."""
         if self.body.state == "ground":
-            self.brain.do("happy", 2.1)
+            self.cheer(2.1)
+
+    def cheer(self, secs: float) -> None:
+        self.pleased = secs
+
+    def set_mood(self, mood: str) -> None:
+        if mood != self.mood:
+            self.mood = mood
+            if not mood:
+                self.brain.do("idle", 1.5)
 
     def set_world(self, world: World) -> None:
         old, self.world = self.world, world
@@ -88,6 +99,13 @@ class Pet(Travel):
             self.swing += self.spin * dt / 4
 
     def live(self, dt: float) -> None:
+        if self.pleased > 0:
+            self.pleased -= dt
+            self.player.play("happy")
+            return
+        if self.mood:
+            self.player.play(MOODS[self.mood])
+            return
         self.brain.advance(dt)
         plan = self.brain.plan
         moving = plan.act in ("walk", "climb")
@@ -105,9 +123,14 @@ class Pet(Travel):
         state = self.body.state
         if state in ("air", "held", "hop") or self.squash > 0:
             return 1 / 60
-        if state == "wall" or (state == "ground" and self.brain.plan.act in ("walk", "climb")):
+        if state == "hang":
+            left = self.left
+        elif state == "ground" and (self.pleased > 0 or self.mood):
+            left = self.pleased if self.pleased > 0 else 1.0
+        elif state == "wall" or self.brain.plan.act in ("walk", "climb"):
             return 1 / 30
-        left = self.left if state == "hang" else self.brain.plan.left
+        else:
+            left = self.brain.plan.left
         return max(0.01, min(self.player.due, left, 1.0))
 
     @property
