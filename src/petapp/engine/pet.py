@@ -3,18 +3,22 @@ import math
 import random
 
 from petapp.engine.body import SOFT, Body
-from petapp.engine.brain import WALK, Brain
+from petapp.engine.brain import Brain
 from petapp.engine.clips import Clip, Player
+from petapp.engine.travel import Travel
 from petapp.engine.world import World
 
 SQUASH = 0.22  # seconds
 
 
-class Pet:
+class Pet(Travel):
     def __init__(self, clips: dict[str, Clip], world: World, x: float, y: float, half: float,
-                 level: str = "Calm", rng: random.Random | None = None) -> None:
+                 level: str = "Calm", rng: random.Random | None = None, tall: float = 110.0,
+                 reach: float | None = None, hang_length: float | None = None) -> None:
+        super().__init__()
         self.world, self.body = world, Body(x, y, half)
         self.brain, self.player = Brain(level, rng), Player(clips)
+        self.tall, self.reach, self.hang_length = tall, reach or half, hang_length or tall
         self.flip, self.calm_motion = False, False
         self.swing = self.spin = 0.0              # held: angle in degrees, and how fast it changes
         self.squash, self.weight = 0.0, 0.0       # landing: seconds left, and how hard
@@ -23,6 +27,7 @@ class Pet:
     # what people do to it
     def grab(self, now: float) -> None:
         self.body.grab(now)
+        self.target = self.hop = None
         self.swing = self.spin = self.squash = 0.0
         self.player.play("held")
 
@@ -40,10 +45,11 @@ class Pet:
             self.brain.do("happy", 2.1)
 
     def set_world(self, world: World) -> None:
-        self.world = world
-        if self.body.state == "ground" and not world.ledge_under(self.body.x, self.body.y):
-            self.body.fall()
-            self.player.play("fall")
+        old, self.world = self.world, world
+        self.ride(old, world)
+
+    def reduce_motion(self, on: bool) -> None:
+        self.calm_motion = self.brain.reduced = on
 
     # time passing
     def tick(self, dt: float, now: float) -> None:
@@ -57,6 +63,12 @@ class Pet:
                     break
         elif state == "held":
             self.dangle(dt, now)
+        elif state == "wall":
+            self.climb(dt)
+        elif state == "hop":
+            self.round_the_corner(dt)
+        elif state == "hang":
+            self.hang(dt)
         else:
             self.live(dt)
         self.player.advance(dt)
@@ -78,39 +90,25 @@ class Pet:
     def live(self, dt: float) -> None:
         self.brain.advance(dt)
         plan = self.brain.plan
-        self.player.play(plan.act, plan.pace if plan.act == "walk" else 1.0)
-        if plan.act != "walk":
-            return
-        b, edge = self.body, self.world.ledge_under(self.body.x, self.body.y)
-        if edge is None:
-            b.fall()
-            self.player.play("fall")
-            return
-        lo, hi = self.world.span(b.x, b.y)
-        lo, hi = max(lo, edge.x0) + b.half, min(hi, edge.x1) - b.half
-        # Two screens side by side with level floors make one long floor
-        for e in self.world.ledges:
-            if abs(e.y - b.y) < 1:
-                lo = min(lo, e.x0 + b.half) if abs(e.x1 - edge.x0) <= 1 else lo
-                hi = max(hi, e.x1 - b.half) if abs(e.x0 - edge.x1) <= 1 else hi
-        b.x += plan.way * WALK * plan.pace * dt
-        if b.x <= lo or b.x >= hi:
-            b.x = lo if b.x <= lo else hi
-            plan.way = 1 if b.x == lo else -1
-        self.flip = plan.way < 0
+        moving = plan.act in ("walk", "climb")
+        self.player.play("walk" if moving else plan.act, plan.pace if moving else 1.0)
+        if moving:
+            self.walk(dt)
 
     @property
     def busy(self) -> bool:
-        return self.body.state != "ground" or self.brain.plan.act == "walk" or self.squash > 0
+        return self.wait < 0.05
 
     @property
     def wait(self) -> float:
         """Seconds until it needs attention again. Long waits are what keep it light."""
-        if self.body.state != "ground" or self.squash > 0:
+        state = self.body.state
+        if state in ("air", "held", "hop") or self.squash > 0:
             return 1 / 60
-        if self.brain.plan.act == "walk":
+        if state == "wall" or (state == "ground" and self.brain.plan.act in ("walk", "climb")):
             return 1 / 30
-        return max(0.01, min(self.player.due, self.brain.plan.left, 1.0))
+        left = self.left if state == "hang" else self.brain.plan.left
+        return max(0.01, min(self.player.due, left, 1.0))
 
     @property
     def shape(self) -> tuple[float, float]:

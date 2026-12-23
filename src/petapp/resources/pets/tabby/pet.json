@@ -38,7 +38,8 @@
     262
    ],
    "ground": 240,
-   "top": 17
+   "top": 17,
+   "reach": 86
   },
   "walk": {
    "first": 24,
@@ -57,7 +58,8 @@
     75
    ],
    "ground": 242,
-   "top": 10
+   "top": 10,
+   "reach": 74
   },
   "happy": {
    "first": 36,
@@ -76,7 +78,8 @@
     116
    ],
    "ground": 240,
-   "top": 1
+   "top": 1,
+   "reach": 86
   },
   "sleep": {
    "first": 48,
@@ -95,7 +98,8 @@
     374
    ],
    "ground": 243,
-   "top": 39
+   "top": 39,
+   "reach": 86
   },
   "sit": {
    "first": 60,
@@ -114,7 +118,8 @@
     262
    ],
    "ground": 243,
-   "top": 40
+   "top": 40,
+   "reach": 86
   },
   "held": {
    "first": 72,
@@ -133,7 +138,8 @@
     105
    ],
    "ground": 240,
-   "top": 1
+   "top": 1,
+   "reach": 86
   },
   "fall": {
    "first": 84,
@@ -146,7 +152,8 @@
     65
    ],
    "ground": 235,
-   "top": 2
+   "top": 2,
+   "reach": 82
   },
   "climb": {
    "first": 90,
@@ -165,7 +172,8 @@
     105
    ],
    "ground": 239,
-   "top": 8
+   "top": 8,
+   "reach": 75
   },
   "hang": {
    "first": 102,
@@ -184,7 +192,8 @@
     262
    ],
    "ground": 244,
-   "top": 6
+   "top": 28,
+   "reach": 86
   },
   "tap": {
    "first": 114,
@@ -197,7 +206,8 @@
     87
    ],
    "ground": 240,
-   "top": 19
+   "top": 19,
+   "reach": 84
   }
  },
  "credit": {

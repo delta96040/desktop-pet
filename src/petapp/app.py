@@ -6,34 +6,31 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication
 
 from petapp import paths, store
+from petapp.engine.brain import LEVELS
 from petapp.engine.pet import Pet
-from petapp.engine.world import Rect, World
+from petapp.engine.world import World
 from petapp.pets.loader import load_pet
 from petapp.platform import system
 from petapp.ui.pet_window import PetWindow
 from petapp.ui.tray import Tray
+from petapp.ui.watcher import Watcher
 
-
-def world_now() -> World:
-    """Every screen, without the menu bar, Dock or taskbar."""
-    areas = [s.availableGeometry() for s in QGuiApplication.screens()]
-    return World([Rect(a.x(), a.y(), a.width(), a.height()) for a in areas])
+FIRST = "tabby"
+MAX_OUT = 3
 
 
 class App:
     def __init__(self) -> None:
         self.file = paths.user_data() / "settings.json"
         self.saved = store.load(self.file)
-        files = load_pet(paths.resources() / "pets/tabby", "builtin:tabby")
-        world = world_now()
-        x, y = self.starting_point(world)
-        half = files.cell[0] * files.points * 0.3
-        self.pet = Pet(files.clips, world, x, y, half, self.saved.get("level", "Calm"))
-        self.pet.calm_motion = system.reduce_motion()
-        self.window = PetWindow(files, self.pet, self.toggle, lambda _level: self.save())
-        self.tray = Tray(files.name, self.toggle, self.quit)
+        self.kept: dict[str, dict] = {k: v for k, v in self._section("pets").items() if isinstance(v, dict)}
+        limit = self.saved.get("max_out")
+        self.max_out = limit if isinstance(limit, int) and limit > 0 else MAX_OUT
+        self.out: dict[str, PetWindow] = {}
+        self.watcher = Watcher(lambda: [w.pet for w in self.out.values()], self.use_world)
+        self.tray = Tray(self.pet_names(), self.toggle, self.quit)
         app = QGuiApplication.instance()
-        self.settle = QTimer(singleShot=True, interval=300, timeout=self.use_new_screens)
+        self.settle = QTimer(singleShot=True, interval=300, timeout=self.watcher.use_screens)
         for signal in (app.screenAdded, app.screenRemoved, app.primaryScreenChanged):
             signal.connect(self.screens_changed)
         app.screenAdded.connect(self.watch)
@@ -41,23 +38,78 @@ class App:
             self.watch(s)
         self.autosave = QTimer(interval=60_000, timeout=self.save)
 
+    def _section(self, name: str) -> dict:
+        found = self.saved.get(name)
+        return found if isinstance(found, dict) else {}
+
+    def pet_names(self) -> dict[str, str]:
+        """Pet folders and the names people see."""
+        folders = sorted(p.parent for p in (paths.resources() / "pets").glob("*/pet.json"))
+        return {f.name: load_pet(f, f.name).name for f in folders}
+
     def start(self) -> None:
         self.tray.show()
-        if self.saved.get("out", True):
-            self.window.appear()
-        self.tray.show_state(self.window.isVisible())
+        first_time = not self.kept
+        for pet_id in self.tray.names:
+            if self.kept.get(pet_id, {}).get("out", first_time and pet_id == FIRST):
+                self.bring_out(pet_id)
+        self.show_state()
         self.autosave.start()
 
-    def starting_point(self, world: World) -> tuple[float, float]:
-        """Where it was last time, or dropping in from the top of the main screen."""
+    # pets coming and going
+    def bring_out(self, pet_id: str) -> bool:
+        if pet_id in self.out:
+            return True
+        if len(self.out) >= self.max_out:
+            return False
+        files = load_pet(paths.resources() / "pets" / pet_id, f"builtin:{pet_id}")
+        kept, world = self.kept.get(pet_id, {}), self.watcher.world
+        x, y = self.starting_point(kept, world)
+        level = kept.get("level") if kept.get("level") in LEVELS else "Calm"
+        pet = Pet(files.clips, world, x, y, files.half, level,
+                  tall=files.tall, reach=files.reach, hang_length=files.hang_length)
+        pet.reduce_motion(system.reduce_motion())
+        self.out[pet_id] = PetWindow(files, pet, lambda: self.send_home(pet_id), lambda _level: self.save())
+        self.out[pet_id].appear()
+        self.watcher.start()
+        return True
+
+    def send_home(self, pet_id: str) -> None:
+        window = self.out.pop(pet_id, None)
+        if window:
+            self.kept[pet_id] = {**self.place_of(window), "out": False}
+            window.vanish()
+            window.deleteLater()                  # its pictures are large, so let them go
+        self.show_state()
+        self.save()
+
+    def toggle(self, pet_id: str) -> None:
+        if pet_id in self.out:
+            self.send_home(pet_id)
+        else:
+            self.bring_out(pet_id)
+            self.show_state()
+            self.save()
+
+    def show_state(self) -> None:
+        self.tray.show_state(set(self.out), len(self.out) >= self.max_out)
+
+    def starting_point(self, kept: dict, world: World) -> tuple[float, float]:
+        """A little above where it was last time, or dropping in from the top of the main screen."""
         try:
-            x, y = float(self.saved["x"]), float(self.saved["y"])
+            x, y = float(kept["x"]), float(kept["y"])
             if any(s.holds(x, y) for s in world.screens):
-                return x, y - 1
+                return x, y - 60
         except (KeyError, TypeError, ValueError):
             pass
         s = world.screens[0]
-        return s.x + s.w * 0.7, s.y + 120
+        return s.x + s.w * (0.7 - 0.12 * len(self.out)), s.y + 120
+
+    # the desktop changing
+    def use_world(self, world: World) -> None:
+        for window in self.out.values():
+            window.pet.set_world(world)
+            window.wake()
 
     def watch(self, screen) -> None:
         screen.availableGeometryChanged.connect(self.screens_changed)
@@ -65,25 +117,15 @@ class App:
     def screens_changed(self, *_) -> None:
         self.settle.start()  # several signals arrive together; act once
 
-    def use_new_screens(self) -> None:
-        self.pet.set_world(world_now())
-        self.window.wake()
-
-    def toggle(self) -> None:
-        if self.window.isVisible():
-            self.window.vanish()
-        else:
-            self.pet.body.y -= 60
-            self.pet.body.fall()
-            self.pet.player.play("fall")
-            self.window.appear()
-        self.tray.show_state(self.window.isVisible())
-        self.save()
+    # saving
+    @staticmethod
+    def place_of(window: PetWindow) -> dict:
+        b = window.pet.body
+        return {"x": round(b.x, 1), "y": round(b.y, 1), "out": True, "level": window.pet.brain.level}
 
     def save(self) -> None:
-        b = self.pet.body
-        store.save(self.file, {"x": round(b.x, 1), "y": round(b.y, 1), "out": self.window.isVisible(),
-                               "level": self.pet.brain.level})
+        self.kept.update({pet_id: self.place_of(w) for pet_id, w in self.out.items()})
+        store.save(self.file, {**self.saved, "pets": self.kept, "max_out": self.max_out})
 
     def quit(self) -> None:
         self.save()

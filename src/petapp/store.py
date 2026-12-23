@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 
-VERSION = 1
+VERSION = 2
 
 
 def load(path: Path) -> dict:
@@ -13,9 +13,17 @@ def load(path: Path) -> dict:
             data = json.loads(p.read_text("utf-8"))
         except (OSError, ValueError):
             continue
-        if isinstance(data, dict) and data.get("version") == VERSION:
-            return data
+        if isinstance(data, dict) and data.get("version") in (1, VERSION):
+            return upgrade(data)
     return {}
+
+
+def upgrade(data: dict) -> dict:
+    """Version 1 knew only the tabby, and only in settings.json."""
+    if data["version"] == 1 and "pets" not in data:
+        tabby = {k: data[k] for k in ("x", "y", "out", "level") if k in data}
+        return {"version": VERSION, "pets": {"tabby": tabby}}
+    return data
 
 
 def save(path: Path, data: dict) -> None:

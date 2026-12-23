@@ -45,14 +45,20 @@ def tray_icon(mac: bool = sys.platform == "darwin") -> QIcon:
 
 
 class Tray(QSystemTrayIcon):
-    def __init__(self, pet_name: str, toggle: Callable[[], None], quit_app: Callable[[], None]) -> None:
+    def __init__(self, names: dict[str, str], toggle: Callable[[str], None], quit_app: Callable[[], None]) -> None:
         super().__init__(tray_icon())
         self.setToolTip("Desktop pets")
-        self.pet_name, self.menu = pet_name, QMenu()
-        self.out = self.menu.addAction("", toggle)
+        self.names, self.menu = names, QMenu()
+        self.lines = {pet_id: self.menu.addAction("", lambda pet_id=pet_id: toggle(pet_id)) for pet_id in names}
+        self.full = self.menu.addAction("Send one home to bring out another")
+        self.full.setEnabled(False)
         self.menu.addSeparator()
         self.menu.addAction("Quit", quit_app)
         self.setContextMenu(self.menu)
 
-    def show_state(self, is_out: bool) -> None:
-        self.out.setText(f"Send {self.pet_name} home" if is_out else f"Bring {self.pet_name} out")
+    def show_state(self, out: set[str], full: bool) -> None:
+        for pet_id, line in self.lines.items():
+            name = self.names[pet_id]
+            line.setText(f"Send {name} home" if pet_id in out else f"Bring {name} out")
+            line.setEnabled(pet_id in out or not full)
+        self.full.setVisible(full and len(out) < len(self.names))

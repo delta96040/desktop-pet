@@ -71,6 +71,12 @@ def names() -> list[str]:
     return json.loads(line.split("=", 1)[1].rstrip(";").replace("'", '"'))
 
 
+def hands(cell: Image.Image, box: tuple[int, int, int, int]) -> int:
+    """Top of the raised hands, which are the outermost parts. Ears and hats may be higher."""
+    edge = max(4, round((box[2] - box[0]) * 0.12))
+    return cell.crop((box[0], 0, box[0] + edge, SIZE)).getchannel("A").point(lambda a: 255 * (a > 8)).getbbox()[1]
+
+
 def bake(pet: int) -> None:
     todo = frames()
     grid = render([(pet, *f[1:]) for f in todo], SIZE, COLS)
@@ -97,8 +103,11 @@ def bake(pet: int) -> None:
         for i in shut or ():
             ms[i] = BLINK_MS
         feet = max(b[3] for b in boxes[start:start + n]) - top
-        hands = min(b[1] for b in boxes[start:start + n]) - top
-        clips[name] = {"first": start, "ms": ms, "ground": feet, "top": hands}
+        high = min(b[1] for b in boxes[start:start + n]) - top
+        if name == "hang":
+            high = hands(cells[start], boxes[start]) - top
+        reach = max(b[2] for b in boxes[start:start + n]) - SIZE // 2
+        clips[name] = {"first": start, "ms": ms, "ground": feet, "top": high, "reach": reach}
         start += n
 
     name = names()[pet]

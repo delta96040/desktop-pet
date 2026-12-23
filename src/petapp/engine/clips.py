@@ -11,7 +11,8 @@ class Clip:
     first: int               # index of its first picture
     ms: tuple[int, ...]      # how long each picture shows
     ground: int              # where the feet are, in pixels from the top
-    top: int                 # highest point, in pixels from the top
+    top: int                 # highest point, in pixels from the top. For "hang", its hands
+    reach: int = 0           # how far it stretches to the right of its middle
 
 
 class Player:

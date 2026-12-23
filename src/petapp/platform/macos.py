@@ -3,7 +3,9 @@ import ctypes
 
 import AppKit
 import objc
+import Quartz
 
+from petapp.engine.world import Rect, Window
 from petapp.platform.base import Item
 
 
@@ -31,6 +33,22 @@ def pass_clicks(handle: int, on: bool) -> None:
 
 def reduce_motion() -> bool:
     return bool(AppKit.NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion())
+
+
+def windows() -> list[Window]:
+    """Only number, layer and place are read. Names would need a permission, and aren't wanted."""
+    found = Quartz.CGWindowListCopyWindowInfo(
+        Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements, 0)
+    out = []
+    for w in found or ():
+        b = w["kCGWindowBounds"]
+        if w["kCGWindowLayer"] == 0 and w["kCGWindowAlpha"] > 0 and b["Width"] > 150 and b["Height"] > 80:
+            out.append(Window(int(w["kCGWindowNumber"]), Rect(b["X"], b["Y"], b["Width"], b["Height"])))
+    return out
+
+
+def button_down() -> bool:
+    return bool(AppKit.NSEvent.pressedMouseButtons() & 1)
 
 
 class _Chosen(AppKit.NSObject):

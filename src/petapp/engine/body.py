@@ -1,7 +1,7 @@
 """Weight and movement: standing, falling, being held and being thrown."""
 from collections import deque
 
-from petapp.engine.world import World
+from petapp.engine.world import Ledge, World
 
 GRAVITY = 2400.0      # points per second, per second
 TOP_SPEED = 2600.0
@@ -13,11 +13,12 @@ class Body:
     def __init__(self, x: float, y: float, half: float) -> None:
         self.x, self.y, self.half = x, y, half  # middle of the feet, and half the pet's width
         self.vx = self.vy = 0.0
-        self.state = "air"
+        self.state = "air"       # air, held, ground, wall, hop or hang
+        self.host: int | None = None               # the window it is on, if any
         self.trail: deque[tuple[float, float, float]] = deque(maxlen=12)
 
     def grab(self, now: float) -> None:
-        self.state, self.vx, self.vy = "held", 0.0, 0.0
+        self.state, self.vx, self.vy, self.host = "held", 0.0, 0.0, None
         self.trail.clear()
         self.trail.append((now, self.x, self.y))
 
@@ -38,8 +39,11 @@ class Body:
         self.vx, self.vy = self.pull(now)
         self.state = "air"
 
-    def fall(self) -> None:
-        self.state, self.vx, self.vy = "air", 0.0, 0.0
+    def fall(self, vx: float = 0.0, vy: float = 0.0) -> None:
+        self.state, self.vx, self.vy, self.host = "air", vx, vy, None
+
+    def stand(self, edge: Ledge) -> None:
+        self.state, self.vx, self.vy, self.y, self.host = "ground", 0.0, 0.0, edge.y, edge.win
 
     def step(self, dt: float, world: World) -> float:
         """Move through the air. Returns the landing speed, or 0 if still flying."""
@@ -58,6 +62,7 @@ class Body:
             self.x, self.vx = hi - self.half, -abs(self.vx) * BOUNCE
         y0, self.y = self.y, self.y + self.vy * dt
         if self.vy > 0 and (edge := world.landing(self.x, y0 - 0.5, self.y)):
-            speed, self.y, self.vy, self.vx, self.state = self.vy, edge.y, 0.0, 0.0, "ground"
+            speed = self.vy
+            self.stand(edge)
             return speed
         return 0.0
