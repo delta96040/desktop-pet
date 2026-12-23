@@ -94,6 +94,14 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 
 **Not proven yet:** Windows; a second screen; several desktops (Spaces) and full-screen apps; a person clicking and dragging with a real mouse. The click check asked macOS which window would receive the click, and sent none.
 
+## Progress
+
+- **0 Risk test:** passed on Mac. The Windows version builds on GitHub, and starts and closes there. **A person still has to try it on a real PC** (`spikes/WINDOWS-TEST.md`).
+- **1 One pet:** done on Mac. The tabby stands, walks, sits, sleeps, can be stroked, picked up and thrown, and remembers its place. 32 tests, plus `tests/live_mac.py` on the packaged app: 0.6% of one core when Calm, 4.0% when Playful. The menus so far hold only what works.
+- All ten moves exist for the shared body. Pets 1, 2, 5, 17 and 25 were looked at. Still to do: the rest, and the five with their own bodies.
+- Pet pictures now come from `art/pets3d.js`, not the mockup copy.
+- **Watch:** Playful is close to the 5% limit, and milestone 2 adds work.
+
 ## Rules for the code
 
 - `engine/` has no Qt and no system code, so it can be tested without a screen.
