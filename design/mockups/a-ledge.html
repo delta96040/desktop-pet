@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Direction A: Ledge</title><link rel="stylesheet" href="shared.css"><script src="shared.js"></script><style>
+:root{--acc:#d3e03a;--acc-d:#6d7a00;--on:#20220a}.sw:checked{background:#8a9a00}
+.ledge{position:absolute;inset:auto 0 0;height:236px;background:#fafbfb;color:#1d1f22}
+.ledge .top{position:absolute;inset:14px 24px auto;display:flex;gap:22px;align-items:center;font-size:13.5px;z-index:2}.ledge .top button{color:#62656d;padding:4px 0}.ledge .top button.on_{color:#1d1f22;font-weight:600}.ledge .top .sp{margin-left:auto}
+.ledge .top .add{background:var(--acc);color:var(--on);padding:6px 14px;border-radius:15px;font-weight:600}
+.line{position:absolute;left:0;right:0;bottom:46px;height:3px;background:#23202b}
+.stand{position:absolute;left:24px;right:24px;bottom:12px;display:flex;justify-content:space-between;align-items:flex-end}
+.stand button{display:grid;justify-items:center;gap:0;font-size:13px;color:#4a4d55}.stand .pet{margin-bottom:9px;transition:transform .5s cubic-bezier(.2,1.3,.4,1)}.stand [data-i=cat]{padding-left:26px}.stand [data-i=cat] .pet{margin-left:-26px}.stand button:hover .pet{transform:translateY(-10px)}.stand button:hover{color:#000}.stand button.out .pet{transform:translateY(-190px)}.stand button.out{font-weight:600;color:#1d1f22}
+.say{position:absolute;background:var(--acc);color:var(--on);font-weight:600;font-size:13.5px;padding:5px 11px;border-radius:4px}
+.ask{position:absolute;right:40px;top:58px;width:330px}.ask h3{font-size:15px;font-weight:600;margin-bottom:8px}.ask label{display:flex;gap:9px;padding:4px 0;align-items:center}.ask input{accent-color:#6d7a00;width:16px;height:16px}
+.poses{position:absolute;left:56px;bottom:12px;display:flex;gap:76px;align-items:flex-end}.poses div{display:grid;justify-items:center;font-size:13px;color:#4a4d55}.poses .pet{margin-bottom:9px}
+.set{display:grid;grid-template-columns:420px 1fr;gap:0;height:100%}.set .l{padding:26px 34px}.prev{position:relative;background:#fafbfb;border-left:1px solid #e3e4e8}.prev .line{bottom:80px}.prev .pet{position:absolute;left:50%;bottom:83px;margin-left:-75px}
+</style></head><body><main class="page"><h1>Direction A: Ledge</h1><p>There is almost no app. Your pets wait on a ledge that slides up from the bottom of the screen, at their real size and already moving. Click one and it jumps out.</p>
+<h2>On the desktop, with the ledge open</h2><p>Click any pet on the ledge.</p><div class="stage" id="d"></div>
+<h2>Bringing in your own</h2><p>One picture dropped on the ledge becomes four poses, standing on the same line.</p>
+<div class="stage" style="height:330px"><div class="ledge" style="height:290px"><div class="top"><b>monday-mug.png</b></div><div class="line"></div><div class="poses" id="poses"></div><div class="ask"><h3>Who made this character?</h3><label><input type="radio" name="w" checked>I did</label><label><input type="radio" name="w">It's free to share</label><label><input type="radio" name="w">It's someone else's, for my desktop only</label><button class="add" style="background:var(--acc);padding:7px 16px;border-radius:16px;font-weight:600;margin-top:12px">Put it on the ledge</button></div></div></div>
+<h2>Settings</h2><p>Turn "Stay quiet" off and watch the pet.</p><div class="stage" style="height:460px"><div class="win mac" style="left:200px;top:40px;width:800px;height:380px"><div class="bar"><span class="lights"><i></i><i></i><i></i></span><span class="t">Settings</span></div><div class="body set"><div class="l" id="s"></div><div class="prev live" id="pv"><div class="line"></div></div></div></div></div></main>
+<script>
+const row=['gertie','shiba','cat','ninja','slime','astro','dragon','ink'],sz={gertie:128,shiba:88,cat:84,ninja:86,slime:66,astro:92,dragon:90,ink:60};
+desktop('#d',{over:`<div class="on" style="left:380px;top:109px">${pet('shiba',86)}</div><div class="on" style="left:900px;top:246px">${pet('astro',88)}</div><div class="say" style="left:990px;top:262px">Tests passed</div>
+<div class="ledge"><div class="top"><button class="on_">All</button><button>Animals</button><button>Anime</button><button>Games</button><button>Legends</button><button>Mine</button><input class="sp" type="search" placeholder="Find a pet" aria-label="Find a pet"><button class="add">Add your own</button></div><div class="line"></div><div class="stand">${row.map(i=>`<button data-i="${i}">${pet(i,sz[i])}${PETS[i].name}</button>`).join('')}</div></div>`});
+document.querySelectorAll('.stand button').forEach(b=>b.onclick=()=>b.classList.toggle('out'));
+document.querySelector('#poses').innerHTML=[['Idle',''],['Walk','rotate(-7deg)'],['Fall','rotate(24deg) translateY(-26px)'],['Sleep','scale(1.12,.78)']].map(([n,t])=>`<div>${pet('mug',104,'',`transform:${t||'none'};transform-origin:50% 100%`)}${n}</div>`).join('');
+document.querySelector('#pv').insertAdjacentHTML('beforeend',pet('shiba',150));mountSettings('#s');
+</script></body></html>

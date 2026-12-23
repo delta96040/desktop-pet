@@ -1,0 +1,90 @@
+# Build plan
+
+For whoever builds this. Written 23 December 2026, after the design was approved.
+
+**Read in this order:** this file, [SPEC.md](SPEC.md), [DESIGN.md](../DESIGN.md). Look things up in [RESEARCH.md](RESEARCH.md) (sections 9.2, 11, 12 and 14 matter most) and [CHARACTERS.md](CHARACTERS.md).
+
+## What the user approved
+
+- The design in `DESIGN.md`, and building **the whole first version in one continuous run**: milestones 0 to 7, with no stop for approval between them.
+- Free and open source. MIT for the code, CC BY 4.0 for our pets.
+- "Stay quiet" is a choice in Settings, not a rule.
+
+## Ask the user first
+
+- **Downloading anything**, with its name, source and size. The package list is below; get one clear yes, then install it all.
+- **Creating the GitHub repository**, or pushing anything.
+- Any package not on the list, any permission prompt, any other use of the internet.
+- Writing outside this folder, apart from the app's own data folder. (Their go-ahead for `~/Applications` was about BAMA's Swift build scripts, not this app.)
+- The app's final name, before milestone 7.
+
+**Stop and offer choices** if risk test 1 or 2 fails, or if anything fails twice.
+
+## Packages
+
+| Package | Version checked | Size | Why |
+|---|---|---|---|
+| PySide6-Essentials (with shiboken6) | 6.12.1 | 117 MB | Windows, menus, drawing |
+| pyobjc-core, -Cocoa, -Quartz (Mac only) | 13.1 | 1.4 MB | Window positions, front app |
+| Pillow | 13.0.0 | 5 MB | Reading GIF, APNG, WebP and sheets |
+| platformdirs | 4.16.0 | 0.1 MB | The right data folder on each system |
+| pytest (tests only) | 9.2.0 | 0.4 MB | Tests |
+| PyInstaller (packaging only) | 6.22.3 | 1.1 MB | Making the app |
+
+All from PyPI. Use `uv` with Python 3.13, both already on this Mac, and a `.venv` inside this folder. Small helper packages come along with these. Play sounds with native calls, so the larger Qt Addons package isn't needed.
+
+## Decided here, because the documents disagreed
+
+- **Internet.** The spec said "none", but the approved Community screen needs it. Rule: **the app goes online only when the user opens Community**, to read a list of pets from our GitHub project. It sends no name, ID or usage data. "Share it" saves a `.petpack` and opens GitHub in the browser. "Find more pets" only opens the browser.
+- **Until the GitHub repository exists,** Community shows its "can't load" message, and is tested against a local folder.
+- **Repair** on a damaged pet restores it from the backup made at import. With no backup, it asks for the original file.
+- **Brings a drink:** draw the cup as a separate small picture beside the pet.
+
+## The art gap
+
+**The pets have four poses: stand, walk, cheer, sleep. Living on windows needs more.** This is the largest hidden job.
+
+| Clip | How |
+|---|---|
+| idle, walk, happy, sleep | Exist in `pets3d.js` as poses 0 to 3 |
+| sit | New pose: like sleep, eyes open, head up |
+| held | New pose: arms up, legs dangling. The app adds the swing |
+| fall | New pose: arms out, eyes wide |
+| land | Squash of idle |
+| climb | New pose: seen from the side, hands and feet alternating |
+| hang | New pose: arms straight up |
+| tap | Idle with small hand taps, for typing |
+
+- Add poses to the **shared pose function first**. It covers most characters at once. Then handle the ones with their own bodies: Slime, Mimic chest, Arcade ghost, Gertie, Ferris.
+- **Bake once:** a script in `art/` renders every pet and clip to transparent sheets using headless Chrome, which is already on this Mac. Start with 256 × 256 at 12 frames a second, then measure size and memory. Walking left is walking right mirrored, unless something on the pet looks wrong that way.
+- Colours set in the shader under an `if` with no other effect came out black on this Mac's graphics. Look at every pet after changing the shader.
+- Look at every pet in every clip on a contact sheet before calling it done.
+
+## Milestones
+
+Working order is in SPEC.md. After each: it runs, the tests pass, look at it on screen in light and dark, compare with DESIGN.md, commit, and give the user a short plain summary.
+
+| # | Extra notes |
+|---|---|
+| **0 Risk test** | In `spikes/`, thrown away later. Test the *packaged* app too. The Windows half needs the user's PC, so give them a download and a numbered checklist. Carry on with Mac work meanwhile, and say clearly that Windows is unproven |
+| **1 One pet** | Bake the tabby with all clips first |
+| **2 Windows as terrain** | Only edges that can be seen count. Test on two screens if there are two |
+| **3 Quiet Engine** | Count key presses, never read them. Hotkeys: Carbon `RegisterEventHotKey` on Mac, `RegisterHotKey` on Windows; confirm neither needs a permission |
+| **4 Useful** | Focus must survive sleep and restart, so save the planned end time, not a countdown |
+| **5 Bring your own** | Make our own small test packs, including broken and hostile ones: huge images, file names that escape the folder, zip bombs. Never download an artist's pack |
+| **6 The cast** | All 30 pets, all clips, personality, first launch, Community |
+| **7 Ready for friends** | DMG, Windows installer, install guide |
+
+## Rules for the code
+
+- `engine/` has no Qt and no system code, so it can be tested without a screen.
+- Only `platform/` touches pyobjc or Win32. Only `paths.py` knows where files live.
+- Packs are data. Never run anything found inside one.
+- Save files carry a version number, are written to a temporary file and swapped in, and keep one backup.
+- Small files, clear names, no clever tricks.
+
+## What is known, and what isn't
+
+- **Tested on this Mac:** window positions, the front app and a key-press count can be read with no permission.
+- **Not tested:** anything on Windows; Qt's click-through; speed of the pet in Python; importing a real Shimeji pack.
+- The mockups were tested by script in Chrome: 27 checks on round 3 and 38 on round 4. That says nothing about the app.

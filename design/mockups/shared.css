@@ -1,0 +1,27 @@
+*{box-sizing:border-box;margin:0}
+:root{--ui:-apple-system,"SF Pro Text","Segoe UI Variable","Segoe UI",sans-serif;--mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace}
+body{font:14px/1.45 var(--ui);color:#1c1c20;background:#e6e7ea;padding:40px 0 72px;-webkit-font-smoothing:antialiased}
+.page{width:1200px;margin:0 auto}
+.page>h1{font-size:28px;font-weight:600;letter-spacing:-.02em}.page>p{max-width:68ch;color:#4d4f57;margin-top:6px;font-size:15px}
+.page>h2{font-size:17px;font-weight:600;margin:48px 0 4px}.page>h2+p{margin:0 0 16px;font-size:14px}
+.stage{position:relative;height:720px;border-radius:12px;overflow:hidden;background:#5f7f86}
+.menubar{position:absolute;inset:0 0 auto;height:28px;background:#f3f4f5e8;display:flex;gap:18px;align-items:center;padding:0 16px;font-size:13px;z-index:1}.menubar .r{margin-left:auto}
+.taskbar{position:absolute;inset:auto 0 0;height:48px;background:#eef2f5;display:flex;gap:10px;align-items:center;justify-content:center;font-size:12px}.taskbar i{width:26px;height:26px;border-radius:5px;background:#3a7bc8}.taskbar i:nth-child(2){background:#e0a93b}.taskbar i:nth-child(3){background:#4f5b66}.taskbar i:nth-child(4){background:#3f8f6b}.taskbar .r{position:absolute;right:14px;text-align:right;line-height:1.25}
+.win{position:absolute;background:#fff;border-radius:11px;box-shadow:0 14px 40px #0b1d2447,0 0 0 .5px #0004;overflow:hidden;display:flex;flex-direction:column}.win.win{}
+.win .bar{height:38px;flex:none;display:flex;align-items:center;padding:0 14px;background:#f4f4f6;font-size:13px;color:#55575f;position:relative}.win.mac .bar .t{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.win .body{flex:1;min-height:0}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.winbtn{margin-left:auto;display:flex;gap:20px;color:#444}.winbtn i{font-style:normal;font-size:12px}
+.code{font:13px/1.75 var(--mono);padding:18px 24px;color:#2c2f38}.code i{font-style:normal;color:#9a3d74}.code b{font-weight:400;color:#2f7357}
+.doc{padding:26px 40px;font:15px/1.6 ui-serif,Georgia,serif}.doc h4{font-size:19px;margin-bottom:8px}.doc p+p{margin-top:10px}
+.pet{display:block;overflow:visible}.on{position:absolute}
+.pose{transform-box:fill-box;transform-origin:50% 100%}
+@keyframes breathe{50%{transform:scale(1.02,.97)}}@keyframes hop{0%,100%{transform:none}10%{transform:scale(1.08,.88)}40%{transform:translateY(-22px) scale(.96,1.05)}70%{transform:none}80%{transform:scale(1.07,.92)}}
+.pose{animation:breathe 3.2s ease-in-out infinite}.lively .pose{animation:hop 1.1s ease-in-out infinite}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:36px;gap:16px}.row.main{font-weight:600}.sub{padding-left:20px;transition:opacity .2s;margin-bottom:12px}.sub.off{opacity:.45}
+.sw{appearance:none;width:38px;height:22px;border-radius:11px;background:#b9bcc4;position:relative;transition:background .18s;flex:none;cursor:pointer}.sw:after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .18s;box-shadow:0 1px 2px #0004}.sw:checked{background:var(--acc)}.sw:checked:after{transform:translateX(16px)}
+kbd{font:13px var(--ui);background:#ececf0;border-radius:5px;padding:3px 9px}select,input[type=text],input[type=search]{font:inherit;color:inherit;border:1px solid #c9cbd2;border-radius:6px;background:#fff;height:30px;padding:0 9px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--acc-d,var(--acc));outline-offset:2px}
+.menu{position:absolute;width:214px;padding:6px;font-size:13.5px;background:#fbfbfcf5;border-radius:9px;box-shadow:0 10px 30px #0003,0 0 0 .5px #0004}.menu div{padding:5px 10px;border-radius:5px;display:flex;justify-content:space-between}.menu div.h{background:var(--acc);color:var(--on)}.menu div+.gap{margin-top:8px}.menu em{font-style:normal;opacity:.55}
+@media (prefers-reduced-motion:reduce){.pose,.lively .pose{animation:none}*{transition:none!important}}
