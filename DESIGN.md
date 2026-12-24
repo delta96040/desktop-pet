@@ -2,7 +2,7 @@
 
 **Approved by the user on 23 December 2026.** Follow this for every screen. If something needs to change, discuss it with the user first, then update this file.
 
-"Matchbox" is the name of the design and a working title for the app. The final name is open (see the end).
+"Matchbox" is the name of the design. The app is called **AnyPets** (chosen 24 December 2026).
 
 **The mockups are the reference.** Open them in a browser:
 - `design/mockups/b3-cast.html`: library, community, import, find more pets, all 30 pets
@@ -117,5 +117,6 @@ Gradients behind content, frosted panels, rows of identical rounded cards, emoji
 
 ## Still open
 
-- **Name.** "Matchbox" is a well-known toy car brand, so it can't be the public name. Needed before milestone 7. Until then use the internal name `petapp`.
+- **Name: settled.** AnyPets. The code keeps the internal name `petapp`.
+- **App icon:** the tabby on a gold label with a red circle and a striking strip, from `art/icon.py`.
 - **Label font**, as above.

@@ -24,7 +24,7 @@ A desktop pet for Mac and Windows. Pets walk on your real windows, you can bring
 | Release | Friends first, public with V2 | **Assumed** |
 | Privacy | No accounts, no tracking. Goes online only when the user opens Community, to read the list of pets from GitHub | Follows from the approved Community screen |
 | Language | English | **Assumed** |
-| Name | Undecided. Needed before milestone 7 | **Open** |
+| Name | AnyPets | Chosen 24 December 2026 |
 
 ---
 

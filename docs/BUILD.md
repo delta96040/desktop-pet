@@ -105,7 +105,12 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 - **6 The cast:** done on Mac. All 30 pets with all ten moves (each looked at by eye), personality, sounds, things pets say, Settings, first launch, Community, Find more pets and credits. 227 tests. Packaged app: `tests/live_command.py` 5 of 5, `tests/live_quiet.py` 6 of 6, first launch opens Welcome. Load: about 1% sitting, 4.7 to 5.2% walking, the same as the commit before when measured in turns. 117 MB.
 - Pet pictures now come from `art/pets3d.js`, not the mockup copy.
 
+- **7 Ready for friends:** the app is called AnyPets. `packaging/make_dmg.sh` makes the Mac disk image (64 MB). `packaging/windows.iss` makes the Windows installer, for one person, with no administrator password, and `tests/live_install.py` installs, updates and removes it on GitHub's Windows computer. Install guide in `docs/INSTALL.md`, licences in `licences/`. 229 tests.
+
+**Making a release:** change the version in `src/petapp/__init__.py` and `pyproject.toml`, run `uv lock`, then `packaging/make_dmg.sh` and the Windows workflow. Never change the bundle identifier or the installer's AppId, or updates and "Open at login" break.
+
 **Lessons**
+- Pets and settings live outside the app, in `AnyPets` in the system's own data folder. A folder from before the name (`petapp`) is moved there once.
 - Reading the window list costs about 2 ms on this Mac. Don't look at all for pets sitting or walking on the floor; every 0.5 s for one off to climb, 0.2 s on a window, 0.1 s in the air, 8 ms while a window moves.
 - Full screen on Mac: `currentSystemPresentationOptions` says nothing about other apps, so `full_screen()` reads the space type through SkyLight, a private, read-only call. If it's missing, a simpler check takes over, which can't tell full screen from an enlarged window with a hidden Dock. A Mac App Store version couldn't use it.
 - Windows has no plain key count. "Input happened and the mouse stayed still" counts as typing. Scrolling can look like typing.

@@ -21,7 +21,7 @@ files = COLLECT(exe, command, b.binaries, b.datas, a.binaries, a.datas, name="An
 if mac:
     ID = "io.github.delta96040.anypets"            # never change this: "Open at login" depends on it
     app = BUNDLE(files, name="AnyPets.app", icon=icon, version=version, bundle_identifier=ID, info_plist={
-        "LSUIElement": True, "LSMinimumSystemVersion": "14.0", "NSHighResolutionCapable": True,
+        "CFBundleVersion": version, "LSUIElement": True, "LSMinimumSystemVersion": "14.0", "NSHighResolutionCapable": True,
         "CFBundleDocumentTypes": [{"CFBundleTypeName": "AnyPets pet", "CFBundleTypeRole": "Viewer", "LSHandlerRank": "Owner",
                                    "LSItemContentTypes": [ID + ".petpack"]}],
         "UTExportedTypeDeclarations": [{"UTTypeIdentifier": ID + ".petpack", "UTTypeDescription": "AnyPets pet",
