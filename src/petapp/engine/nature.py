@@ -35,7 +35,7 @@ class Nature:
         more = {"walk": lean(self.energy, 2.5) * lean(self.curiosity, 1.5),
                 "climb": lean(self.energy, 1.5) * lean(self.curiosity, 4),
                 "happy": lean(self.energy, 2) * lean(self.mischief, 3),
-                "sit": lean(self.energy, 1 / 1.8), "sleep": lean(self.energy, 1 / 5)}
+                "sit": lean(self.energy, 1 / 1.8), "sleep": lean(self.energy, 1 / 8)}
         return {a: v * more.get(a, 1.0) for a, v in w.items()}
 
     @property

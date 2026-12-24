@@ -14,8 +14,8 @@ QUIET_MOVES = ("idle", "sit", "sleep")  # all it does with Reduce Motion on
 # activity: (how likely, shortest, longest) in seconds
 MOODS = {
     "Still": {"sit": (3, 20, 60), "sleep": (2, 40, 120)},
-    "Calm": {"idle": (5, 4, 10), "walk": (3, 2, 6), "climb": (2, 10, 20), "happy": (0.15, 1.4, 2.1),
-             "sit": (3, 8, 25), "sleep": (1, 20, 60)},
+    "Calm": {"idle": (4, 2, 6), "walk": (4, 2, 6), "climb": (3, 10, 20), "happy": (0.4, 1.4, 2.1),
+             "sit": (2, 5, 12), "sleep": (0.5, 15, 30)},
     "Playful": {"idle": (3, 1.5, 4), "walk": (5, 2, 7), "climb": (3, 10, 20), "happy": (2, 1.4, 2.8), "sit": (1, 3, 8)},
 }
 

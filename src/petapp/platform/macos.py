@@ -49,16 +49,28 @@ def reduce_motion() -> bool:
     return bool(AppKit.NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion())
 
 
+_WIDGETS = Quartz.CGWindowLevelForKey(Quartz.kCGDesktopIconWindowLevelKey) + 2      # just in front of the desktop icons
+_RIM = 8                                          # empty space round each widget
+
+
 def windows() -> list[Window]:
-    """Only number, layer and place are read. Names would need a permission, and aren't wanted."""
+    """Only number, layer and place are read. Names would need a permission, and aren't wanted.
+    Widgets on the desktop count too. They come last, as they are behind everything else."""
     found = Quartz.CGWindowListCopyWindowInfo(
-        Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements, 0)
-    out = []
+        Quartz.kCGWindowListOptionOnScreenOnly, 0)
+    out, widgets = [], []
     for w in found or ():
         b = w["kCGWindowBounds"]
-        if w["kCGWindowLayer"] == 0 and w["kCGWindowAlpha"] > 0 and b["Width"] > 150 and b["Height"] > 80:
+        if w["kCGWindowLayer"] == _WIDGETS and w["kCGWindowAlpha"] > 0 and b["Width"] > 100:
+            widgets.append(Window(int(w["kCGWindowNumber"]), Rect(b["X"] + _RIM, b["Y"] + _RIM, b["Width"] - 2 * _RIM, b["Height"] - 2 * _RIM)))
+        elif w["kCGWindowLayer"] == 0 and w["kCGWindowAlpha"] > 0 and b["Width"] > 150 and b["Height"] > 80:
             out.append(Window(int(w["kCGWindowNumber"]), Rect(b["X"], b["Y"], b["Width"], b["Height"])))
-    return out
+    return out + widgets
+
+
+def menu_bar_hides() -> bool:
+    """Whether the menu bar stays out of sight until the pointer goes there."""
+    return bool(AppKit.NSUserDefaults.standardUserDefaults().boolForKey_("_HIHideMenuBar"))
 
 
 def button_down() -> bool:

@@ -28,7 +28,7 @@ def test_energy():
 
 
 def test_curiosity_climbs_and_mischief_hops():
-    assert day(curiosity=100)["climb"] > 5 * day(curiosity=0)["climb"]
+    assert day(curiosity=100)["climb"] > 3 * day(curiosity=0)["climb"]
     assert day(mischief=100)["happy"] > 5 * day(mischief=0).get("happy", 0)
 
 

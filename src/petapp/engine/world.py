@@ -5,6 +5,7 @@ from dataclasses import dataclass
 HEADROOM = 90    # a window's top edge needs this much screen above it, or the pet would be cut off
 SIDE_ROOM = 70   # and its side needs this much beside it
 MIN_LEDGE, MIN_WALL = 60, 60
+STEP_OVER = 20   # level edges this close make one path, such as a row of widgets
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,17 @@ class World:
         self.sides = [w for i, s in enumerate(screens) for w in self._screen_sides(-1 - i, s)]
         for i, w in enumerate(self.windows):
             self._add_edges(w, [f.box for f in self.windows[:i]])
+        self._bridge()
+
+    def _bridge(self) -> None:
+        """Small gaps between level tops can be stepped over, unless something covers them."""
+        tops = sorted((e for e in self.ledges if e.win is not None), key=lambda e: e.x0)
+        for a in tops:
+            for b in tops:
+                if a.win != b.win and abs(a.y - b.y) < 1 and 1 < b.x0 - a.x1 <= STEP_OVER:
+                    x = (a.x1 + b.x0) / 2
+                    if not any(w.box.holds(x, a.y) for w in self.windows):
+                        self.ledges.append(Ledge(a.x1, b.x0, a.y, a.win))
 
     def _screen_sides(self, win: int, s: Rect) -> list[Wall]:
         """Its left and right, except where another screen carries on."""

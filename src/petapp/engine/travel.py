@@ -10,6 +10,8 @@ CLIMB = 52.0                  # points per second
 HANDS = 0.4                   # how far up its body the wall must reach
 HOP = 0.3                     # seconds to get over a corner
 GRIP = 2.0                    # hands overlap the edge, so there is no gap
+CATCH = 28.0                  # how close to a side or the top you can let go and have it hold on
+FLICK = 700.0                 # moving away faster than this is a throw, not putting it down
 JUMP = 200.0                  # how high it can jump to catch the bottom of a window
 ENDINGS = ("hang", "hang", "leap", "leap", "down")   # what it does up the side of the screen
 LEAVE = {"Still": 0.0, "Calm": 0.35, "Playful": 0.6}  # chance of getting off at the end of a window
@@ -45,6 +47,47 @@ class Travel:
         self.target = self.hop = None
         self.body.fall(vx, vy)
         self.player.play("fall")
+
+    # put somewhere by a person
+    def hold_on(self) -> bool:
+        """Let go beside something it can climb, or at the top of the screen, it holds on."""
+        b, screen = self.body, self.world.screen_at(self.body.x, self.body.y - self.tall / 2)
+        above = any(s is not screen and s.x <= b.x <= s.right and s.y < screen.y <= s.bottom + 1 for s in self.world.screens)
+        if b.y - self.hang_length <= screen.y + CATCH and b.vy < FLICK and not above:
+            x = min(max(b.x, screen.x + b.half), screen.right - b.half)
+            b.host, b.state = -1 - self.world.screens.index(screen), "hop"
+            self.hop = Hop((b.x, b.y), (x, screen.y + self.hang_length - GRIP), "hang")
+            self.player.play("hang")
+            return True
+        hands = b.y - self.tall * HANDS
+        def gap(w: Wall) -> float:
+            past = (b.x - self.beside(w)) * w.side            # below 0, it is over the edge
+            return abs(past) if w.win >= 0 else max(0.0, past)
+        near = [w for w in (*self.world.walls, *self.world.sides) if gap(w) <= CATCH and w.y0 <= hands <= w.y1
+                and b.vx * w.side < FLICK and (w.win < 0 or self.top_of(w))]
+        if not near:
+            return False
+        self.take(min(near, key=gap))
+        return True
+
+    def take(self, w: Wall) -> None:
+        """Get a grip on this side and start climbing."""
+        b = self.body
+        self.brain.do("climb", 5.0)
+        self.side, self.flip, self.ending, self.goal = w.side, w.side > 0, "hang", w.y0 + self.tall * 1.05
+        b.host, b.state, self.hop = w.win, "hop", Hop((b.x, b.y), (self.beside(w), b.y), "up")
+        self.player.play("climb")
+
+    def catch_side(self) -> bool:
+        """Thrown at the side of the screen, it catches on."""
+        b = self.body
+        hands = b.y - self.tall * HANDS
+        side = next((w for w in self.world.sides if w.side == b.bumped and w.y0 <= hands <= w.y1
+                     and abs(w.x - b.x) <= b.half + 1), None)
+        if side is None or b.y > side.y1 - self.tall / 2:
+            return False
+        self.take(side)
+        return True
 
     # on the flat
     def walk(self, dt: float) -> None:

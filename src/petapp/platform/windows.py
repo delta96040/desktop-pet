@@ -66,6 +66,10 @@ def _to_points(r: wintypes.RECT) -> Rect:
     return Rect(r.left, r.top, r.right - r.left, r.bottom - r.top)
 
 
+def menu_bar_hides() -> bool:
+    return False                                  # there is none
+
+
 def windows() -> list[Window]:
     """Only place and kind are read. A title's length shows it's a real window; the title isn't read."""
     out: list[Window] = []

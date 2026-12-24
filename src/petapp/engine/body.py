@@ -15,6 +15,7 @@ class Body:
         self.vx = self.vy = 0.0
         self.state = "air"       # air, held, ground, wall, hop or hang
         self.host: int | None = None               # the window it is on, if any
+        self.bumped = 0          # just flew into the left (1) or right (-1) side of the screen
         self.trail: deque[tuple[float, float, float]] = deque(maxlen=12)
 
     def grab(self, now: float) -> None:
@@ -47,6 +48,7 @@ class Body:
 
     def step(self, dt: float, world: World) -> float:
         """Move through the air. Returns the landing speed, or 0 if still flying."""
+        self.bumped = 0
         if self.state != "air":
             return 0.0
         if not any(s.holds(self.x, self.y) for s in world.screens):
@@ -57,9 +59,9 @@ class Body:
         lo, hi = world.span(self.x, max(self.y, world.screen_at(self.x, self.y).y))
         self.x += self.vx * dt
         if self.x < lo + self.half:
-            self.x, self.vx = lo + self.half, abs(self.vx) * BOUNCE
+            self.x, self.vx, self.bumped = lo + self.half, abs(self.vx) * BOUNCE, 1
         elif self.x > hi - self.half:
-            self.x, self.vx = hi - self.half, -abs(self.vx) * BOUNCE
+            self.x, self.vx, self.bumped = hi - self.half, -abs(self.vx) * BOUNCE, -1
         y0, self.y = self.y, self.y + self.vy * dt
         if self.vy > 0 and (edge := world.landing(self.x, y0 - 0.5, self.y)):
             speed = self.vy

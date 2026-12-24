@@ -20,8 +20,11 @@ MOVED_FOR = 0.4
 
 
 def screens() -> list[Rect]:
-    """Every screen, without the menu bar, Dock or taskbar."""
+    """Every screen, without the menu bar, Dock or taskbar. A menu bar that hides leaves its strip free."""
     areas = [s.availableGeometry() for s in QGuiApplication.screens()]
+    if system.menu_bar_hides():
+        for a, s in zip(areas, QGuiApplication.screens()):
+            a.setTop(s.geometry().top())
     return [Rect(a.x(), a.y(), a.width(), a.height()) for a in areas]
 
 

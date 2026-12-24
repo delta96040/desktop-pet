@@ -46,8 +46,8 @@ def test_thrown_the_way_it_was_flicked():
         p.drag(500 + i * 10, 800 - i * 5, i * 0.01)
     p.release(0.07)
     assert p.body.vx == pytest.approx(1000) and p.body.vy == pytest.approx(-500)
-    run(p, 4)
-    assert p.body.state == "ground" and p.body.x > 570
+    run(p, 0.2)
+    assert p.body.state == "air" and p.body.x > 700
 
 
 def test_held_still_then_let_go_just_drops():
@@ -66,8 +66,8 @@ def test_no_throw_ever_loses_the_pet(vx, vy):
     p.drag(500 + vx * 0.02, 400 + vy * 0.02, 0.02)
     p.release(0.02)
     assert abs(p.body.vx) <= TOP_SPEED and abs(p.body.vy) <= TOP_SPEED
-    run(p, 4)
-    assert p.body.state == "ground" and p.body.y == 800 and 30 <= p.body.x <= 970
+    run(p, 60)                                    # it may have caught hold of a side, and climbs down or drops later
+    assert -100 <= p.body.y <= 800 and 0 <= p.body.x <= 1000
 
 
 def test_walks_and_turns_at_the_edge():

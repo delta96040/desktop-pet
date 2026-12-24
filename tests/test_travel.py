@@ -275,3 +275,75 @@ def test_ledges_side_by_side_are_one_path():
     assert w.walkable(200, Ledge(100, 500, 400, 1)) == (100, 900)
     p = pet(w, x=450, y=400, act="walk")
     assert until(p, lambda: p.body.host == 2, 5)
+
+
+# put somewhere by a person
+def put(p, x, y, vx=0.0, vy=0.0):
+    p.grab(0)
+    p.drag(x - vx * 0.05, y - vy * 0.05, 1.0)
+    p.drag(x, y, 1.05)
+    p.release(1.05)
+
+
+@pytest.mark.parametrize("x,side", [(10, 1), (26, 1), (60, 1), (1390, -1)])
+def test_let_go_at_the_side_of_the_screen_it_holds_on_and_climbs(x, side):
+    p = pet(world())
+    put(p, x, 600)
+    assert until(p, lambda: p.body.state == "wall", 0.5) and p.side == side and p.body.y == pytest.approx(600, abs=3)
+    assert until(p, lambda: p.body.state == "hang", 20) and p.body.y < 150
+    assert until(p, lambda: p.body.state == "ground", 20)
+
+
+@pytest.mark.parametrize("y", [20, 100, 150])
+def test_let_go_at_the_top_it_hangs(y):
+    p = pet(world())
+    put(p, 700, y)
+    assert until(p, lambda: p.body.state == "hang", 0.5) and p.body.x == 700
+    assert until(p, lambda: p.body.state == "ground", 20)
+
+
+def test_let_go_beside_a_window_it_climbs_onto_it():
+    p = pet(world((500, 400, 500, 300)))
+    put(p, 470, 600)
+    assert until(p, lambda: p.body.state == "wall", 0.5) and p.body.host == 1
+    assert until(p, lambda: p.body.state == "ground", 10) and (p.body.host, p.body.y) == (1, 400)
+
+
+def test_let_go_in_the_middle_it_drops_then_goes_climbing():
+    for level in ("Calm", "Playful"):
+        p = pet(world(), level=level)
+        put(p, 700, 500)
+        assert p.body.state == "air" and until(p, lambda: p.body.state == "ground", 3, keep=False)
+        assert until(p, lambda: p.body.state == "wall", 16, keep=False), level
+        assert until(p, lambda: p.body.state == "hang", 25, keep=False), level
+
+
+def test_thrown_at_the_side_it_catches_on():
+    p = pet(world())
+    put(p, 1100, 500, vx=1800)
+    assert until(p, lambda: p.body.state == "wall", 1.5) and p.side == -1
+    p = pet(world())
+    put(p, 40, 500, vx=1800)                      # away from the side is a throw, not a grip
+    assert p.body.state == "air"
+
+
+def test_with_reduce_motion_it_only_drops():
+    p = pet(world())
+    p.reduce_motion(True)
+    put(p, 26, 600)
+    assert p.body.state == "air" and until(p, lambda: p.body.state == "ground", 3)
+
+
+def test_the_top_of_a_lower_screen_is_no_place_to_hang():
+    p = pet(world(screens=(SCREEN, Rect(0, 900, 1400, 800))))
+    put(p, 700, 985)
+    assert p.body.state == "air"
+
+
+def test_a_row_of_widgets_is_one_path():
+    w = world((16, 409, 344, 344), (376, 409, 344, 344))
+    assert w.walkable(200, next(e for e in w.ledges if e.win == 1)) == (16, 720)
+    covered = world((300, 300, 200, 300), (16, 409, 344, 344), (376, 409, 344, 344))
+    assert covered.walkable(200, next(e for e in covered.ledges if e.win == 2)) == (16, 300)
+    p = pet(w, x=560, y=409, act="walk", way=-1, level="Still")
+    assert until(p, lambda: p.body.x < 200) and p.body.y == 409 and p.body.host == 1

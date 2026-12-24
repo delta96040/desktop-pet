@@ -53,7 +53,7 @@ A desktop pet for Mac and Windows. Pets walk on your real windows, you can bring
 
 **Living on the desktop**
 1. *As a user, I want my pet to walk on my windows.* It uses only edges I can see, rides a window I drag, and falls when that window closes.
-2. *I want to pick it up and throw it.* It swings while held, flies in the direction I flick, and lands.
+2. *I want to pick it up and throw it.* It swings while held, flies in the direction I flick, and lands. Beside a side or the top of the screen it holds on.
 3. *I want to click things behind it.* Clicks outside the visible pet always reach what's underneath.
 4. *I want it on any monitor.* Its size stays right on screens with different scaling, and unplugging one brings it back safely.
 5. *I want up to three pets out at once.* The limit can be raised in settings.

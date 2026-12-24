@@ -27,6 +27,7 @@ class Pet(Travel):
         self.flip, self.calm_motion = False, False
         self.swing = self.spin = 0.0              # held: angle in degrees, and how fast it changes
         self.squash, self.weight = 0.0, 0.0       # landing: seconds left, and how hard
+        self.thrown = False                       # in the air because a person let go of it
         self.mood, self.pleased = "", 0.0         # pleased: seconds of cheering left
         self.player.play("fall")
 
@@ -44,6 +45,10 @@ class Pet(Travel):
         self.body.release(now)
         self.swing = 0.0
         self.player.play("fall")
+        if not self.calm_motion:
+            self.thrown = not self.hold_on()
+            if self.brain.level != "Still" and self.brain.next[:1] != ["climb"]:
+                self.brain.next = ["climb", "walk"]           # being played with wakes it up
 
     def stroke(self) -> None:
         """Someone clicked it kindly."""
@@ -87,6 +92,9 @@ class Pet(Travel):
                 if speed := self.body.step(dt / max(1, math.ceil(dt / 0.02)), self.world):
                     self.land(speed)
                     break
+                if self.thrown and self.body.bumped and self.catch_side():
+                    break
+            self.thrown = self.thrown and self.body.state == "air"
         elif state == "held":
             self.dangle(dt, now)
         elif state == "wall":
