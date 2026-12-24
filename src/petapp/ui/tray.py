@@ -54,13 +54,14 @@ WHY_HIDDEN = {"full screen": "Hidden while an app fills the screen", "app": "Hid
 
 
 class Tray(QSystemTrayIcon):
-    def __init__(self, hide_keys: str, app: "App") -> None:
+    def __init__(self, app: "App") -> None:
         super().__init__(tray_icon())
-        self.hide_keys, self.menu = hide_keys, QMenu()
+        self.app, self.menu = app, QMenu()
         self.why = self.menu.addAction("")
         self.why.setEnabled(False)
         self.menu.addAction("Open your pets", app.open_pets)
         self.menu.addAction("Add a pet", app.open_add)
+        self.menu.addAction("Community", app.open_community)
         self.menu.addSeparator()
         self.focus_line = self.menu.addAction("", lambda: app.focus_items()[0].action())
         self.menu.addAction("Focus timer", app.open_focus)
@@ -70,17 +71,23 @@ class Tray(QSystemTrayIcon):
             line.setCheckable(True)
             line.setChecked(kind in app.desk.nudges.on)
             line.triggered.connect(lambda on, kind=kind: app.switch_nudge(kind, on))
+        self.reminders.aboutToShow.connect(self.show_reminders)
         self.menu.addSeparator()
         self.hide_line = self.menu.addAction("", app.hide_or_show)
         self.quiet_line = self.menu.addAction("Stay quiet while I work")
         self.quiet_line.setCheckable(True)
         self.quiet_line.triggered.connect(app.switch_quiet)
         self.menu.addSeparator()
+        self.menu.addAction("Settings", app.open_settings)
         self.menu.addAction("Quit", app.quit)
         self.menu.aboutToShow.connect(lambda: self.show_focus(app.desk.focus))
         self.setContextMenu(self.menu)
         if sys.platform != "darwin":              # on Windows a plain click opens the app
             self.activated.connect(lambda why: app.open_pets() if why == self.ActivationReason.Trigger else None)
+
+    def show_reminders(self) -> None:
+        for line, kind in zip(self.reminders.actions(), KINDS):
+            line.setChecked(kind in self.app.desk.nudges.on)
 
     def show_focus(self, focus: Focus) -> None:
         self.focus_line.setText("Stop focus" if focus.running else f"Start {focus.minutes} min focus")
@@ -89,6 +96,6 @@ class Tray(QSystemTrayIcon):
     def show_state(self, any_out: bool, hidden: str, quiet: bool) -> None:
         self.why.setText(WHY_HIDDEN.get(hidden, ""))
         self.why.setVisible(hidden in WHY_HIDDEN and any_out)
-        self.hide_line.setText(f"{'Show' if hidden == 'asked' else 'Hide'} all pets ({self.hide_keys})")
+        self.hide_line.setText(f"{'Show' if hidden == 'asked' else 'Hide'} all pets ({self.app.keys.text})")
         self.hide_line.setEnabled(any_out and hidden in ("", "asked"))
         self.quiet_line.setChecked(quiet)

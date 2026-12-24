@@ -26,3 +26,7 @@ def look(number: int, ink: str, shape: str) -> tuple[str, str]:
 
 def kind(number: int) -> str:
     return next((k for k, numbers in KINDS.items() if number in numbers), "")
+
+# Where the famous ones come from
+ORIGINS = {25: "Chinese legend, 1500s", 26: "Alice in Wonderland, 1865", 27: "Dracula, 1897", 28: "Detective stories from 1887",
+           29: "Winsor McCay film, 1914", 30: "Rust community mascot, by Karen Rustad Tölva"}

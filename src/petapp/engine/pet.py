@@ -1,10 +1,12 @@
 """One living pet: body, brain and clips together. No screen code here."""
 import math
 import random
+from dataclasses import replace
 
 from petapp.engine.body import SOFT, Body
 from petapp.engine.brain import Brain
 from petapp.engine.clips import Clip, Player
+from petapp.engine.nature import Nature
 from petapp.engine.travel import Travel
 from petapp.engine.world import World
 
@@ -16,10 +18,11 @@ MOODS = {"typing": "tap", "listening": "idle", "settled": "sit", "away": "sleep"
 class Pet(Travel):
     def __init__(self, clips: dict[str, Clip], world: World, x: float, y: float, half: float,
                  level: str = "Calm", rng: random.Random | None = None, tall: float = 110.0,
-                 reach: float | None = None, hang_length: float | None = None) -> None:
+                 reach: float | None = None, hang_length: float | None = None,
+                 nature: Nature = Nature()) -> None:
         super().__init__()
         self.world, self.body = world, Body(x, y, half)
-        self.brain, self.player = Brain(level, rng), Player(clips)
+        self.brain, self.player = Brain(level, rng, nature), Player(clips)
         self.tall, self.reach, self.hang_length = tall, reach or half, hang_length or tall
         self.flip, self.calm_motion = False, False
         self.swing = self.spin = 0.0              # held: angle in degrees, and how fast it changes
@@ -55,6 +58,17 @@ class Pet(Travel):
             self.mood = mood
             if not mood:
                 self.brain.do("idle", 1.5)
+
+    def set_nature(self, nature: Nature) -> None:
+        """Takes effect at once: what it's doing now ends within a second."""
+        faster = nature.pace / self.brain.nature.pace
+        self.brain.nature = nature
+        self.brain.plan = replace(self.brain.plan, left=min(self.brain.plan.left, 1.0), pace=self.brain.plan.pace * faster)
+
+    def set_size(self, half: float, tall: float, reach: float, hang_length: float) -> None:
+        if self.body.state == "hang":
+            self.body.y += hang_length - self.hang_length      # its hands stay where they are
+        self.body.half, self.tall, self.reach, self.hang_length = half, tall, reach, hang_length
 
     def set_world(self, world: World) -> None:
         old, self.world = self.world, world

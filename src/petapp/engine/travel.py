@@ -74,7 +74,7 @@ class Travel:
     def leave(self, end: int) -> bool:
         """At the end of a window: sometimes climb down or hop off, otherwise turn round."""
         b = self.body
-        if b.host is None or self.brain.rng.random() >= LEAVE[self.brain.level]:
+        if b.host is None or self.brain.rng.random() >= min(0.95, LEAVE[self.brain.level] * self.brain.nature.jumps):
             return False
         corner, wall = self.world.corner(b.host, end), self.world.wall(b.host, end, b.y)
         if corner is None or abs(b.x + end * b.half - (corner.x0 if end < 0 else corner.x1)) > 1:

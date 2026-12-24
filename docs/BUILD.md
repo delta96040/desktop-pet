@@ -36,7 +36,7 @@ All from PyPI. Use `uv` with Python 3.13, both already on this Mac, and a `.venv
 ## Decided here, because the documents disagreed
 
 - **Internet.** The spec said "none", but the approved Community screen needs it. Rule: **the app goes online only when the user opens Community**, to read a list of pets from our GitHub project. It sends no name, ID or usage data. "Share it" saves a `.petpack` and opens GitHub in the browser. "Find more pets" only opens the browser.
-- **Until the GitHub repository exists,** Community shows its "can't load" message, and is tested against a local folder.
+- **Until the GitHub repository is public,** Community says it isn't open yet, and "Share it" becomes "Save as a file". It is tested against a small web server on this computer. One real request was made: GitHub answers "not found" while the repository is private.
 - **Repair** on a damaged pet restores it from the backup made at import. With no backup, it asks for the original file.
 - **Brings a drink:** draw the cup as a separate small picture beside the pet.
 
@@ -102,20 +102,20 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 - **3 Quiet Engine:** done on Mac. 90 tests, and `tests/live_quiet.py` 6 of 6. Load from `tests/live_load.py`: 0.9% sitting, 4.5 to 4.8% walking. That is close to the 5% limit, so measure again after every milestone. `engine/quiet.py` decides everything; `platform/` only reports. "Stay quiet while I work" starts on, as in the approved mockup, and is in the menu bar menu until Settings exists.
 - **4 Useful:** done on Mac. Focus sessions (saved end time, burning match, a drink at the break), four reminders, and the `pet` command (`pet run -- make build`, `pet say "text"`), which ships inside the app. 123 tests, plus `tests/live_command.py` on the packaged app.
 - **5 Bring your own:** done on Mac. Shimeji packs (English and Japanese settings, or none), GIF, APNG, WebP, sprite sheets, folders of named pictures and single pictures. The Pets shelf, "Add a pet", repair, and `.petpack` files. 182 tests. `tests/run.sh` runs them side by side.
-- All ten moves exist for the shared body. Pets 1, 2, 5, 17 and 25 were looked at. Still to do: the rest, and the five with their own bodies.
+- **6 The cast:** done on Mac. All 30 pets with all ten moves (each looked at by eye), personality, sounds, things pets say, Settings, first launch, Community, Find more pets and credits. 209 tests. Packaged app: `tests/live_command.py` 5 of 5, `tests/live_quiet.py` 6 of 6, first launch opens Welcome. Load: about 1% sitting, 4.7 to 5.2% walking, the same as the commit before when measured in turns. 117 MB.
 - Pet pictures now come from `art/pets3d.js`, not the mockup copy.
 
 **Lessons**
 - Reading the window list costs about 2 ms on this Mac. Don't look at all for pets sitting or walking on the floor; every 0.5 s for one off to climb, 0.2 s on a window, 0.1 s in the air, 8 ms while a window moves.
 - Full screen on Mac: `currentSystemPresentationOptions` says nothing about other apps, so `full_screen()` reads the space type through SkyLight, a private, read-only call. If it's missing, a simpler check takes over, which can't tell full screen from an enlarged window with a hidden Dock. A Mac App Store version couldn't use it.
 - Windows has no plain key count. "Input happened and the mouse stayed still" counts as typing. Scrolling can look like typing.
-- ⌥⌘P is also Finder's shortcut for its path bar. Ours wins while the app runs. Must be changeable in Settings (milestone 6).
+- ⌥⌘P is also Finder's shortcut for its path bar. Ours wins while the app runs. It can be changed in Settings, and needs at least two modifier keys.
 - Live tests use small windows that say they close by themselves, and photograph only our own windows. The user works in full-screen apps and closes anything in the way.
 
 - **The end of a focus session shows even over a full-screen app**, because the user asked for it. Results from `pet run` wait, since the full-screen app may be a presentation.
 - `pet run` shows only the program and its first plain word. The rest of a command may hold passwords.
 - Load changes with the Mac's processor speed: walking measured 4.1 to 6.0% on the same day. Compare two versions side by side, never one reading against an old one.
-- Reminders sit in the menu bar menu until Settings exists. "Focus timer" there opens the Focus window; clicking the match sign does too.
+- Reminders are in the menu bar menu and in Settings. "Focus timer" in the menu opens the Focus window; clicking the match sign does too.
 - `tests/draw_screens.py` draws every window in light and dark without showing it.
 
 - **Imports never touch the disk by a name from the file.** Zips are read in memory with limits, pictures go through five known readers only, settings with a document type are refused, and formulas in Shimeji settings are never worked out. Packs we open are drawn again and rewritten from what we understood.
@@ -124,7 +124,12 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 - Labels use a font each system already has (Futura Condensed on Mac, Impact on Windows) until the shared one is chosen.
 - `tests/draw_shelf.py` draws the Pets and Add windows. Lay windows out with `WA_DontShowOnScreen`; a bare `grab()` hides layout mistakes.
 
-**Not proven yet:** a person dragging, throwing and pressing the shortcut; a second screen; the Windows app on a real PC.
+- Personality sliders only act inside the chosen level (Still, Calm, Playful); 50 changes nothing. `engine/nature.py` holds all the sums.
+- In Community, only ids made of small letters, digits and dashes are used, so every address stays inside our own folder. Files have size limits, and pets pass the same checks as any opened file.
+- `tests/draw_settings.py` draws the windows from milestone 6 in light and dark.
+- `tests/live_load.py` prints "interrupted" when the pet picks something else to do. A pet that falls during a reading spoils it (6.4% instead of 1%), so repeat an odd number before believing it.
+
+**Not proven yet:** a person dragging, throwing and pressing the shortcut; a second screen; the Windows app on a real PC; "Open at login" switched on for real; sounds heard by a person; getting a pet from the real Community; double-clicking a `.petpack` file.
 
 ## Rules for the code
 

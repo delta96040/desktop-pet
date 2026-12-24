@@ -64,6 +64,18 @@ def sheet() -> str:
     QRadioButton::indicator {{ width: 14px; height: 14px; border-radius: 8px; border: 1px solid {c['off']}; background: {c['window']}; }}
     QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 5px solid {RED}; background: #FFFFFF; }}
     QRadioButton::indicator:focus {{ border-color: {c['link']}; }}
+    QSlider {{ background: transparent; min-height: 22px; }}
+    QSlider::groove:horizontal {{ height: 4px; border-radius: 2px; background: {c['line']}; }}
+    QSlider::sub-page:horizontal {{ height: 4px; border-radius: 2px; background: {RED}; }}
+    QSlider::handle:horizontal {{ width: 16px; height: 16px; margin: -7px 0; border-radius: 9px;
+                                  background: #FFFFFF; border: 1px solid {c['off']}; }}
+    QSlider::handle:horizontal:focus {{ width: 14px; height: 14px; border: 2px solid {c['link']}; }}
+    QPlainTextEdit {{ background: {c['window']}; color: {c['text']}; border: 1px solid {c['off']}; border-radius: 3px;
+                      padding: 6px; selection-background-color: {RED}; selection-color: #FFFFFF; }}
+    QPlainTextEdit:focus {{ border: 2px solid {c['link']}; padding: 5px; }}
+    QWidget#side {{ background: {c['side']}; }}
+    QLabel#sideword {{ color: {c['text']}; }}
+    QDialog {{ background: {c['window']}; }}
     QScrollArea, QWidget#shelf, QWidget#form {{ background: {c['window']}; border: none; }}
     QFrame#drop {{ background: {c['window']}; border: 2px solid {c['line']}; border-radius: 3px; }}
     QFrame#drop[over="true"] {{ border-color: {RED}; }}

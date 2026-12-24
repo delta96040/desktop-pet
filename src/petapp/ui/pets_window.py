@@ -28,8 +28,9 @@ KEYS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -
 class Shelf(QWidget):
     """Places boxes in rows that fill the width."""
 
-    def __init__(self) -> None:
+    def __init__(self, extra: int = 0) -> None:
         super().__init__()
+        self.extra = extra                         # room under each box
         self.setObjectName("shelf")
         self.boxes: list[Box] = []
         self.across = 1
@@ -47,7 +48,7 @@ class Shelf(QWidget):
         self.arrange()
 
     def arrange(self) -> None:
-        w, h, room = WIDE + 8, HIGH + RISE + 14, self.width() - 2 * SIDE
+        w, h, room = WIDE + 8, HIGH + RISE + 14 + self.extra, self.width() - 2 * SIDE
         self.across = max(1, (room + GAP) // (w + GAP))
         step = w + (min(40, (room - w * self.across) // (self.across - 1)) if self.across > 1 else 0)
         for i, b in enumerate(self.boxes):
@@ -110,6 +111,13 @@ class PetsWindow(QWidget):
         page.addLayout(self.top)
         page.addWidget(self.pages, 1)
         page.addWidget(self.word)
+        foot = QHBoxLayout()
+        foot.setContentsMargins(SIDE - 5, 4, SIDE, 12)
+        foot.setSpacing(4)
+        for text, go in (("Community", app.open_community), ("Find more pets", app.open_more), ("Settings", app.open_settings)):
+            foot.addWidget(QPushButton(text, objectName="filter", font=theme.font(14), clicked=lambda _=False, go=go: go()))
+        foot.insertStretch(2)
+        page.addLayout(foot)
         QShortcut(QKeySequence(QKeySequence.StandardKey.Close), self, self.close)
         QShortcut(QKeySequence(QKeySequence.StandardKey.Find), self, self.find.setFocus)
         self.setStyleSheet(theme.sheet())
@@ -177,7 +185,7 @@ class PetsWindow(QWidget):
         self.shelf.fill(found)
         self.pages.setCurrentWidget(self.scroll)
         if not found:
-            self.say(f'No pet called "{text}" here. Try All, or add one of your own.')
+            self.say(f'No pet called "{text}" here. Try All, or look in Community.')
 
     def show_all(self) -> None:
         self.kind = "All"
@@ -220,7 +228,7 @@ class PetsWindow(QWidget):
                              "There is no spare copy to repair it from. Add it again from the original file.",
                              ([("Repair", lambda: self.repair(pet_id))] if can else [("Choose a file", lambda: self.add(None))])
                              + [("Not now", self.show_all)], ghost=True)
-        elif pet_id not in self.app.out and len(self.app.out) >= self.app.max_out:
+        elif pet_id not in self.app.out and self.app.swapping not in self.app.out and len(self.app.out) >= self.app.max_out:
             n = self.app.max_out
             self.say(f"{'Three pets are' if n == 3 else 'One pet is' if n == 1 else f'{n} pets are'} out, "
                      "which is the most at one time. Send one home first.")
@@ -245,6 +253,7 @@ class PetsWindow(QWidget):
             items = [Item("Send home" if pet_id in self.app.out else "Bring out", lambda: self.press(pet_id))]
             if e.pet.owner != "other":
                 items.append(Item("Save as a file to share", lambda: self.share(pet_id)))
+            items.append(Item(f"{e.name}'s settings", lambda: self.app.open_nature(pet_id)))
         if e.own:
             items += [Item(), Item("Move to the Trash", lambda: self.remove(pet_id))]
         if items:
@@ -256,19 +265,20 @@ class PetsWindow(QWidget):
         if e.reason() == QContextMenuEvent.Reason.Keyboard and chosen:
             self.menu(chosen, self.boxes[chosen].mapToGlobal(QPoint(WIDE // 2, HIGH // 2)))
 
-    def share(self, pet_id: str) -> None:
+    def share(self, pet_id: str) -> bool:
         pet = self.app.library.entries[pet_id].pet
         safe = "".join(c for c in pet.name if c.isalnum() or c in " -_").strip() or "Pet"
         file, _ = QFileDialog.getSaveFileName(self, "Save as a file to share", str(Path.home() / f"{safe}.petpack"), "Pets (*.petpack)")
         if not file:
-            return
+            return False
         to = Path(file) if file.endswith(".petpack") else Path(file + ".petpack")
         try:
             write_pack(pet, to)
         except OSError:
             self.say(f"{pet.name} couldn't be saved there. Choose another folder.")
-            return
+            return False
         self.say(f"Saved as {to.name}. Anyone with this app can open it.")
+        return True
 
     def remove(self, pet_id: str) -> None:
         name = self.app.library.entries[pet_id].name
@@ -297,6 +307,10 @@ class PetsWindow(QWidget):
     def dropEvent(self, e) -> None:
         e.acceptProposedAction()
         self.add(Path(e.mimeData().urls()[0].toLocalFile()))
+
+    def closeEvent(self, e) -> None:
+        self.app.swapping = ""
+        super().closeEvent(e)
 
     def changeEvent(self, e) -> None:
         if e.type() == QEvent.Type.ThemeChange:

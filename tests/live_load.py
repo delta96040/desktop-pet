@@ -34,6 +34,12 @@ def begin() -> None:
     else:
         pet.brain.do(act, 60)
     app.out["tabby"].wake()
+    choose = pet.brain.choose
+
+    def told() -> None:                  # a push, a stroke or a closing window ends the activity, and spoils the reading
+        choose()
+        print(f"interrupted: now {pet.brain.plan.act}, body {pet.body.state}")
+    pet.brain.choose = told
     mark[:] = [time.process_time(), time.perf_counter()]
     if deep:
         prof.enable()

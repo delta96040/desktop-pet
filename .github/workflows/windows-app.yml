@@ -21,6 +21,8 @@ jobs:
         shell: pwsh
         run: |
           $env:PETAPP_DATA = "$env:RUNNER_TEMP\petdata"
+          New-Item -ItemType Directory -Force $env:PETAPP_DATA | Out-Null
+          '{"version": 2, "pets": {"tabby": {"out": true}}}' | Set-Content -Encoding ascii "$env:PETAPP_DATA/settings.json"
           $p = Start-Process dist/DesktopPet/DesktopPet.exe -PassThru
           Start-Sleep 12
           $p.Refresh()

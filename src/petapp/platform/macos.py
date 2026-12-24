@@ -1,18 +1,22 @@
 """Mac."""
 import ctypes
 import ctypes.util
+import sys
 from collections.abc import Callable
+from pathlib import Path
 
 import AppKit
 import objc
 import Quartz
 
 from petapp.engine.world import Rect, Window
-from petapp.platform.base import Item
+from petapp.platform.base import Item, Keys
 
 
 USUAL_APPS = ["com.apple.iWork.Keynote", "us.zoom.xos"]
-HIDE_KEYS = "⌥⌘P"
+HIDE_KEYS = Keys(35, 1 << 8 | 1 << 11, "⌥⌘P")
+MODS = [("MetaModifier", 1 << 12, "⌃"), ("AltModifier", 1 << 11, "⌥"), ("ShiftModifier", 1 << 9, "⇧"), ("ControlModifier", 1 << 8, "⌘")]
+JOIN = ""
 
 
 def start() -> None:
@@ -124,11 +128,25 @@ class _EventKind(ctypes.Structure):
 
 
 _kept: list = []  # callbacks must outlive this function, or the app crashes when the key is pressed
-_KEYBOARD, _HOTKEY_PRESSED, _P_KEY, _CMD, _OPTION = 0x6B657962, 5, 35, 1 << 8, 1 << 11
+_KEYBOARD, _HOTKEY_PRESSED = 0x6B657962, 5
+_hotkey: dict = {}
 
 
-def hide_hotkey(pressed: Callable[[], None]) -> bool:
+def hide_hotkey(pressed: Callable[[], None], keys: Keys) -> bool:
     """The system tells us about this one shortcut only. We see no other keys."""
+    if not _hotkey:
+        _listen()
+    _hotkey["pressed"] = pressed
+    carbon, ref = _hotkey["carbon"], ctypes.c_void_p()
+    if old := _hotkey.pop("ref", None):
+        carbon.UnregisterEventHotKey(old)
+    if carbon.RegisterEventHotKey(keys.code, keys.mods, _KeyID(0x70657473, 1), carbon.GetApplicationEventTarget(), 0, ctypes.byref(ref)):
+        return False
+    _hotkey["ref"] = ref
+    return True
+
+
+def _listen() -> None:
     carbon = ctypes.CDLL(ctypes.util.find_library("Carbon"))
     handler_type = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
     carbon.GetApplicationEventTarget.restype = ctypes.c_void_p
@@ -136,17 +154,69 @@ def hide_hotkey(pressed: Callable[[], None]) -> bool:
                                            ctypes.POINTER(_EventKind), ctypes.c_void_p, ctypes.c_void_p]
     carbon.RegisterEventHotKey.argtypes = [ctypes.c_uint32, ctypes.c_uint32, _KeyID, ctypes.c_void_p,
                                            ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)]
+    carbon.UnregisterEventHotKey.argtypes = [ctypes.c_void_p]
 
     def heard(_call, _event, _data) -> int:
-        pressed()
+        _hotkey["pressed"]()
         return 0
 
-    handler, kind, ref = handler_type(heard), _EventKind(_KEYBOARD, _HOTKEY_PRESSED), ctypes.c_void_p()
-    target = carbon.GetApplicationEventTarget()
-    _kept.extend((carbon, handler, ref))
-    return (carbon.InstallEventHandler(target, handler, 1, ctypes.byref(kind), None, None) == 0
-            and carbon.RegisterEventHotKey(_P_KEY, _CMD | _OPTION, _KeyID(0x70657473, 1), target, 0,
-                                           ctypes.byref(ref)) == 0)
+    handler, kind = handler_type(heard), _EventKind(_KEYBOARD, _HOTKEY_PRESSED)
+    _kept.extend((carbon, handler))
+    carbon.InstallEventHandler(carbon.GetApplicationEventTarget(), handler, 1, ctypes.byref(kind), None, None)
+    _hotkey["carbon"] = carbon
+
+
+# --- for the settings ---
+_sounds: dict[Path, object] = {}
+
+
+def play(sound: Path) -> None:
+    if sound not in _sounds:
+        _sounds[sound] = AppKit.NSSound.alloc().initWithContentsOfFile_byReference_(str(sound), True)
+    if s := _sounds[sound]:
+        s.stop()
+        s.play()
+
+
+def running_apps() -> list[tuple[str, str]]:
+    """Apps with a Dock icon, by id and name."""
+    found = {}
+    for a in AppKit.NSWorkspace.sharedWorkspace().runningApplications():
+        if a.activationPolicy() == AppKit.NSApplicationActivationPolicyRegular and a.bundleIdentifier():
+            found[str(a.bundleIdentifier())] = str(a.localizedName() or a.bundleIdentifier()).strip("\u200e")
+    return sorted(found.items(), key=lambda x: x[1].casefold())
+
+
+_NAMES = {"com.apple.iWork.Keynote": "Keynote", "us.zoom.xos": "Zoom"}
+
+
+def app_name(app: str) -> str:
+    url = AppKit.NSWorkspace.sharedWorkspace().URLForApplicationWithBundleIdentifier_(app)
+    return Path(str(url.path())).stem if url else _NAMES.get(app, app.rsplit(".", 1)[-1].capitalize())
+
+
+def _login_item():
+    """Only the packaged app can open at login. Uses Apple's own switch, seen in System Settings, Login Items."""
+    if not getattr(sys, "frozen", False):
+        return None
+    try:
+        objc.loadBundle("ServiceManagement", {}, bundle_path="/System/Library/Frameworks/ServiceManagement.framework", scan_classes=False)
+        return objc.lookUpClass("SMAppService").mainAppService()
+    except (ImportError, objc.error):
+        return None
+
+
+def at_login() -> bool | None:
+    item = _login_item()
+    return None if item is None else item.status() == 1
+
+
+def set_at_login(on: bool) -> bool:
+    item = _login_item()
+    if item is None:
+        return False
+    done = item.registerAndReturnError_(None) if on else item.unregisterAndReturnError_(None)
+    return bool(done[0] if isinstance(done, tuple) else done)
 
 
 class _Chosen(AppKit.NSObject):

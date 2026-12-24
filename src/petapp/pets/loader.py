@@ -2,7 +2,7 @@
 import json
 import math
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from petapp.engine.clips import STAND_IN, Clip
@@ -33,6 +33,10 @@ class PetFiles:
     licence: str = ""
     owner: str = "other"
     link: str = ""
+
+    def scaled(self, by: float) -> "PetFiles":
+        """The same pet, drawn larger or smaller."""
+        return replace(self, points=self.points * by)
 
     # sizes in screen points
     @property

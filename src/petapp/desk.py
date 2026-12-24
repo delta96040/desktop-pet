@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import date
 
 from petapp.engine.quiet import Signals, Verdict
+from petapp.features.chatter import Chatter
 from petapp.features.focus import BREAK, Focus, clock
 from petapp.features.messages import Inbox, Message, result, tidy
 from petapp.features.nudges import Nudges
@@ -12,13 +13,16 @@ from petapp.ui.sign import Show, Sign
 
 LOOKING = 30.0         # touched something this recently, so probably at the screen
 PAUSE = 2.0            # a natural pause: hands still for this long
+HERE = 60.0            # touched within this many seconds, so remarks are worth making
 
 
 class Desk:
     def __init__(self, saved_focus: object, saved_nudges: object, pets: Callable[[], dict[str, PetWindow]],
-                 changed: Callable[[], None], open_focus: Callable[[], None]) -> None:
+                 changed: Callable[[], None], open_focus: Callable[[], None],
+                 remarks: Callable[[], dict[str, tuple[float, tuple[str, ...]]]] = dict) -> None:
         self.focus, self.nudges, self.inbox = Focus(saved_focus), Nudges(saved_nudges), Inbox()
         self.pets, self.changed, self.open_focus = pets, changed, open_focus
+        self.remarks, self.chatter = remarks, Chatter()
         self.sign = Sign(self.clicked)
         self.now_showing: Message | None = None
         self.age, self.break_until, self.flicker = 0.0, 0.0, False
@@ -26,7 +30,9 @@ class Desk:
 
     # who does what
     def speaker(self) -> PetWindow | None:
-        out = self.pets()
+        out, showing = self.pets(), self.now_showing
+        if showing and showing.pet in out and not self.focus.running:
+            return out[showing.pet]
         return out.get(self.focus.pet) or next(iter(out.values()), None)
 
     def mood(self, pet_id: str, usual: str, now: float) -> str:
@@ -85,8 +91,9 @@ class Desk:
             self.age += dt if seen.idle < LOOKING else 0.0
             if self.age >= self.now_showing.secs:
                 self.close(seen=False)
+        remark = self.remark(dt, seen, verdict, now)
         if self.now_showing is None:
-            self.now_showing, self.age = self.inbox.next() or self.nudge(seen, verdict, now), 0.0
+            self.now_showing, self.age = self.inbox.next() or self.nudge(seen, verdict, now) or remark, 0.0
             if self.now_showing and (self.now_showing.mark == "tick" or self.now_showing.kind == "break"):
                 self.speaker().pet.cheer(2.1)
                 self.speaker().wake()
@@ -98,6 +105,12 @@ class Desk:
             return None
         kind = self.nudges.due(now, date.today().isoformat())
         return Message("nudge", self.nudges.show(kind, now), button="Not today") if kind else None
+
+    def remark(self, dt: float, seen: Signals, verdict: Verdict, now: float) -> Message | None:
+        """A pet says something by itself, only in a quiet moment with nothing else to show."""
+        may = not (verdict.mood or self.now_showing or self.inbox.waiting or now < self.break_until) and seen.idle >= PAUSE
+        said = self.chatter.due(dt if seen.idle < HERE else 0.0, self.remarks(), may)
+        return Message("chat", said[1], secs=7, pet=said[0]) if said else None
 
     # the sign
     def put_up(self, what: Show) -> None:

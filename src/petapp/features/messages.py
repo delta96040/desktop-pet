@@ -6,11 +6,12 @@ LONGEST = 80
 
 @dataclass(frozen=True)
 class Message:
-    kind: str               # result, say, nudge or break
+    kind: str               # result, say, nudge, chat or break
     text: str
     mark: str = ""          # tick or cross
     button: str = ""
     secs: float = 20.0      # how long to show it while someone is there
+    pet: str = ""           # who says it, or anyone
 
 
 def tidy(text: object) -> str:

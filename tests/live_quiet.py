@@ -26,7 +26,7 @@ qt.setQuitOnLastWindowClosed(False)
 system.start()
 registered = []
 real = system.hide_hotkey
-system.hide_hotkey = lambda pressed: registered.append(real(pressed))
+system.hide_hotkey = lambda pressed, keys: registered.append(real(pressed, keys))
 good = []
 
 

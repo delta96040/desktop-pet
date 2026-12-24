@@ -26,8 +26,10 @@ def app(monkeypatch, tmp_path):
     PERSON.update(keys=0, idle=0.0, full=False, app="")
     for name, key in (("keys_pressed", "keys"), ("idle_seconds", "idle"), ("full_screen", "full"), ("front_app", "app")):
         monkeypatch.setattr(system, name, lambda key=key: PERSON[key])
-    monkeypatch.setattr(system, "hide_hotkey", lambda pressed: True)
+    monkeypatch.setattr(system, "hide_hotkey", lambda pressed, keys: True)
+    monkeypatch.setattr(system, "play", lambda sound: PLAYED.append(sound.stem))
     DESKTOP.clear()
+    (tmp_path / "settings.json").write_text('{"version": 2, "pets": {"tabby": {"out": true}}}')
     a = Easy()
     a.start()
     a.pet.brain.rng = random.Random(1)
@@ -37,7 +39,8 @@ def app(monkeypatch, tmp_path):
         a.send_home(pet_id)
     a.link.close()
     a.desk.hide()
-    for w in (a.pets_window, a.add_window, a.focus_window):
+    for w in (a.pets_window, a.add_window, a.focus_window, a.settings_window, a.nature_window, a.welcome_window,
+              a.community_window, a.more_window):
         if w:
             w.close()
             w.deleteLater()
@@ -55,6 +58,7 @@ class Easy(app_module.App):
 
 
 DESKTOP: list[Window] = []
+PLAYED: list[str] = []
 PERSON: dict = {}          # what the person at the computer is doing
 
 
@@ -106,7 +110,7 @@ def test_menu_changes_level_and_sends_home(app, monkeypatch):
     from PySide6.QtGui import QContextMenuEvent
     ask = lambda: app.window.contextMenuEvent(QContextMenuEvent(QContextMenuEvent.Reason.Mouse, middle(app), QPoint(5, 5)))
     ask()
-    assert [i.text for i in shown[0]] == ["Start 25 min focus", "How lively", "Still", "Calm", "Playful", "", "Send home"]
+    assert [i.text for i in shown[0]] == ["Start 25 min focus", "How lively", "Still", "Calm", "Playful", "", "Change pet", "Tabby's settings", "Send home"]
     assert [i.text for i in shown[0] if i.ticked] == ["Calm"]
     shown[0][4].action()
     ask()

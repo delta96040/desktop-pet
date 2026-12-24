@@ -1,14 +1,17 @@
 """Windows."""
 import ctypes
+import sys
+import winreg
+import winsound
 from collections.abc import Callable
 from ctypes import wintypes
-from pathlib import PureWindowsPath
+from pathlib import Path, PureWindowsPath
 
 from PySide6.QtCore import QAbstractNativeEventFilter
 from PySide6.QtGui import QGuiApplication
 
 from petapp.engine.world import Rect, Window
-from petapp.platform.base import Item
+from petapp.platform.base import Item, Keys
 
 user32, dwm = ctypes.windll.user32, ctypes.windll.dwmapi
 user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
@@ -24,7 +27,9 @@ SPI_GETCLIENTAREAANIMATION = 0x1042
 
 
 USUAL_APPS = ["powerpnt.exe", "zoom.exe"]
-HIDE_KEYS = "Ctrl+Alt+P"
+HIDE_KEYS = Keys(ord("P"), 1 | 2, "Ctrl+Alt+P")
+MODS = [("ControlModifier", 2, "Ctrl"), ("AltModifier", 1, "Alt"), ("ShiftModifier", 4, "Shift"), ("MetaModifier", 8, "Win")]
+JOIN = "+"
 
 
 def start() -> None:
@@ -134,9 +139,13 @@ def idle_seconds() -> float:
 
 
 def front_app() -> str:
+    return _program(user32.GetForegroundWindow())
+
+
+def _program(window: int) -> str:
     """The program's file name, such as zoom.exe."""
     pid = wintypes.DWORD()
-    user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
+    user32.GetWindowThreadProcessId(window, ctypes.byref(pid))
     process = kernel32.OpenProcess(0x1000, False, pid.value)   # may ask its name, nothing more
     if not process:
         return ""
@@ -174,14 +183,64 @@ class _HotkeyFilter(QAbstractNativeEventFilter):
 
 
 _kept: list = []
-WM_HOTKEY, CTRL_ALT_ONCE = 0x0312, 0x4003
+WM_HOTKEY, ONCE = 0x0312, 0x4000
 
 
-def hide_hotkey(pressed: Callable[[], None]) -> bool:
+def hide_hotkey(pressed: Callable[[], None], keys: Keys) -> bool:
     """Windows tells us about this one shortcut only. We see no other keys."""
-    _kept.append(_HotkeyFilter(pressed))
-    QGuiApplication.instance().installNativeEventFilter(_kept[-1])
-    return bool(user32.RegisterHotKey(None, 1, CTRL_ALT_ONCE, ord("P")))
+    if _kept:
+        _kept[0].pressed = pressed
+        user32.UnregisterHotKey(None, 1)
+    else:
+        _kept.append(_HotkeyFilter(pressed))
+        QGuiApplication.instance().installNativeEventFilter(_kept[0])
+    return bool(user32.RegisterHotKey(None, 1, keys.mods | ONCE, keys.code))
+
+
+# --- for the settings ---
+def play(sound: Path) -> None:
+    try:
+        winsound.PlaySound(str(sound), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+    except RuntimeError:                                 # no sound device
+        pass
+
+
+def app_name(app: str) -> str:
+    known = {"powerpnt.exe": "PowerPoint", "zoom.exe": "Zoom"}
+    return known.get(app) or app.removesuffix(".exe").capitalize()
+
+
+def running_apps() -> list[tuple[str, str]]:
+    found = {app: app_name(app) for w in windows() if (app := _program(w.id))}
+    return sorted(found.items(), key=lambda x: x[1].casefold())
+
+
+RUN, ENTRY = r"Software\Microsoft\Windows\CurrentVersion\Run", "DesktopPet"
+
+
+def at_login() -> bool | None:
+    """Uses the user's own list of programs, seen in Settings, Apps, Startup."""
+    if not getattr(sys, "frozen", False):
+        return None
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN) as k:
+            return winreg.QueryValueEx(k, ENTRY)[0] == f'"{sys.executable}"'
+    except OSError:
+        return False
+
+
+def set_at_login(on: bool) -> bool:
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN) as k:
+            if on:
+                winreg.SetValueEx(k, ENTRY, 0, winreg.REG_SZ, f'"{sys.executable}"')
+            else:
+                winreg.DeleteValue(k, ENTRY)
+        return True
+    except FileNotFoundError:                            # wasn't there anyway
+        return not on
+    except OSError:
+        return False
 
 
 def popup(_items: list[Item], _x: float, _y: float) -> bool:

@@ -7,6 +7,8 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QCursor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QWidget
 
+from petapp import paths
+from petapp.engine.body import SOFT
 from petapp.engine.brain import LEVELS
 from petapp.engine.pet import Pet
 from petapp.pets.loader import PetFiles
@@ -22,7 +24,8 @@ CLICK_TIME, CLICK_MOVE = 0.35, 5
 
 class PetWindow(QWidget):
     def __init__(self, files: PetFiles, pet: Pet, send_home: Callable[[], None],
-                 level_changed: Callable[[str], None], extra_items: Callable[[], list[Item]] = list) -> None:
+                 level_changed: Callable[[str], None], extra_items: Callable[[], list[Item]] = list,
+                 own_items: Callable[[], list[Item]] = list) -> None:
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool
                          | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.NoDropShadowWindowHint
                          | Qt.WindowType.WindowDoesNotAcceptFocus)
@@ -33,9 +36,10 @@ class PetWindow(QWidget):
         self.files, self.pet, self.send_home, self.level_changed = files, pet, send_home, level_changed
         self.image = QImage(str(files.sheet)).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
         self.sheet = QPixmap.fromImage(self.image)
-        self.wide, self.tall = (v * files.points for v in files.cell)
-        self.setFixedSize(math.ceil(self.wide) + 2 * MARGIN, math.ceil(self.tall) + 2 * MARGIN)
-        self.extra_items = extra_items                       # focus, at the top of its menu
+        self.measure()
+        self.extra_items, self.own_items = extra_items, own_items      # focus at the top of its menu, its settings lower down
+        self.sounds = False
+        pet.brain.pointer = self.pointer
         self.moved: Callable[[], None] | None = None          # tells the sign to come along
         self.passing: bool | None = None
         self.press: tuple[float, QPointF, float, float] | None = None
@@ -44,6 +48,27 @@ class PetWindow(QWidget):
         self.clock = QTimer(self, singleShot=True, timeout=self.beat)
         self.clock.setTimerType(Qt.TimerType.PreciseTimer)
         self.mouse = QTimer(self, interval=50, timeout=self.check_pointer)
+
+    def measure(self) -> None:
+        self.wide, self.tall = (v * self.files.points for v in self.files.cell)
+        self.setFixedSize(math.ceil(self.wide) + 2 * MARGIN, math.ceil(self.tall) + 2 * MARGIN)
+
+    def reshape(self, files: PetFiles) -> None:
+        """The same pet in another size."""
+        self.files = files
+        self.measure()
+        self.pet.set_size(files.half, files.tall, files.reach, files.hang_length)
+        self.drawn = None
+        self.wake()
+
+    def pointer(self) -> float | None:
+        """How far your pointer is to the right of this pet, if it's on the same screen."""
+        at, b = QCursor.pos(), self.pet.body
+        return at.x() - b.x if self.pet.world.screen_at(b.x, b.y - 1).holds(at.x(), at.y()) else None
+
+    def sound(self, name: str) -> None:
+        if self.sounds:
+            system.play(paths.resources() / "sounds" / f"{name}.wav")
 
     # life
     def appear(self) -> None:
@@ -63,8 +88,11 @@ class PetWindow(QWidget):
 
     def beat(self) -> None:
         now = time.perf_counter()
+        was, fell = self.pet.body.state, self.pet.body.vy
         self.pet.tick(now - self.last, now)
         self.last = now
+        if was == "air" and self.pet.body.state == "ground" and fell > SOFT:
+            self.sound("land")
         self.place()
         if self.moved:
             self.moved()
@@ -152,6 +180,7 @@ class PetWindow(QWidget):
             if moved.manhattanLength() < CLICK_MOVE:
                 return
             self.pet.grab(now)
+            self.sound("up")
         self.pet.drag(x + moved.x(), y + moved.y(), now)
         self.wake()
 
@@ -163,6 +192,7 @@ class PetWindow(QWidget):
             self.pet.release(now)
         elif now - began < CLICK_TIME:
             self.pet.stroke()
+            self.sound("cheer")
         self.wake()
 
     def contextMenuEvent(self, e) -> None:
@@ -173,5 +203,6 @@ class PetWindow(QWidget):
                 self.wake()
             return Item(name, pick, ticked=self.pet.brain.level == name)
 
-        show_menu(self, [*self.extra_items(), Item("How lively"), *map(level, LEVELS), Item(), Item("Send home", self.send_home)], e.globalPos())
+        show_menu(self, [*self.extra_items(), Item("How lively"), *map(level, LEVELS), Item(),
+                         *self.own_items(), Item("Send home", self.send_home)], e.globalPos())
         self.last = time.perf_counter()

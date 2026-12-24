@@ -5,27 +5,34 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QTimer
-from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtGui import QGuiApplication, QImage, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication
 
 from petapp import paths, store
 from petapp.command import send
 from petapp.desk import Desk
 from petapp.engine.brain import LEVELS
+from petapp.engine.nature import Nature
 from petapp.engine.pet import Pet
 from petapp.engine.quiet import Quiet, Rules, Signals, Verdict
 from petapp.engine.world import World
+from petapp.pets import natures
 from petapp.pets.library import Library
 from petapp.platform import system
-from petapp.platform.base import Item
+from petapp.platform.base import Item, Keys
 from petapp.ui.add_window import AddWindow
 from petapp.ui.box import still
+from petapp.ui.community_window import CommunityWindow
 from petapp.ui.focus_window import FocusWindow
+from petapp.ui.more_window import MoreWindow
 from petapp.ui.link import Link
+from petapp.ui.nature_window import NatureWindow
 from petapp.ui.pet_window import PetWindow
 from petapp.ui.pets_window import PetsWindow
+from petapp.ui.settings_window import SettingsWindow
 from petapp.ui.tray import Tray
 from petapp.ui.watcher import Watcher
+from petapp.ui.welcome_window import WelcomeWindow
 
 FIRST = "tabby"
 MAX_OUT = 3
@@ -45,12 +52,20 @@ class App:
         self.quiet = Quiet(Rules.read(self.saved.get("quiet"), system.USUAL_APPS))
         self.verdict, self.ticked = Verdict(), time.perf_counter()
         self.watcher = Watcher(lambda: [] if self.verdict.hidden else [w.pet for w in self.out.values()], self.use_world)
-        self.desk = Desk(self.saved.get("focus"), self.saved.get("nudges"), lambda: self.out, self.desk_changed, self.open_focus)
+        self.desk = Desk(self.saved.get("focus"), self.saved.get("nudges"), lambda: self.out, self.desk_changed, self.open_focus,
+                         self.remarks)
         self.focus_window: FocusWindow | None = None
         self.pets_window: PetsWindow | None = None
         self.add_window: AddWindow | None = None
+        self.settings_window: SettingsWindow | None = None
+        self.nature_window: NatureWindow | None = None
+        self.welcome_window: WelcomeWindow | None = None
+        self.community_window: CommunityWindow | None = None
+        self.more_window: MoreWindow | None = None
+        self.keys = Keys.read(self.saved.get("hotkey")) or system.HIDE_KEYS
+        self.swapping = ""                        # the pet to replace with the next one picked from the shelf
         self.link = Link(self.heard)
-        self.tray = Tray(system.HIDE_KEYS, self)
+        self.tray = Tray(self)
         app = QGuiApplication.instance()
         self.settle = QTimer(singleShot=True, interval=300, timeout=self.watcher.use_screens)
         for signal in (app.screenAdded, app.screenRemoved, app.primaryScreenChanged):
@@ -69,11 +84,12 @@ class App:
         self.tray.show()
         self.link.listen()
         self.look_around()
-        system.hide_hotkey(self.hide_or_show)
-        first_time = not self.kept
+        system.hide_hotkey(self.hide_or_show, self.keys)
         for pet_id in list(self.library.entries):
-            if self.kept.get(pet_id, {}).get("out", first_time and pet_id == FIRST):
+            if self.kept.get(pet_id, {}).get("out"):
                 self.bring_out(pet_id)
+        if not self.kept:
+            self.open_welcome()
         self.show_state()
         self.autosave.start()
         self.notice.start()
@@ -85,15 +101,17 @@ class App:
         entry = self.library.entries.get(pet_id)
         if len(self.out) >= self.max_out or entry is None or entry.pet is None:
             return False
-        files = entry.pet
+        nature = self.nature_of(pet_id)
+        files = entry.pet.scaled(nature.scale)
         kept, world = self.kept.get(pet_id, {}), self.watcher.world
         x, y = self.starting_point(kept, world)
         level = kept.get("level") if kept.get("level") in LEVELS else "Calm"
         pet = Pet(files.clips, world, x, y, files.half, level,
-                  tall=files.tall, reach=files.reach, hang_length=files.hang_length)
+                  tall=files.tall, reach=files.reach, hang_length=files.hang_length, nature=nature)
         pet.reduce_motion(system.reduce_motion())
         self.out[pet_id] = PetWindow(files, pet, lambda: self.send_home(pet_id), lambda _level: self.save(),
-                                     lambda: self.focus_items(pet_id))
+                                     lambda: self.focus_items(pet_id), lambda: self.own_items(pet_id))
+        self.out[pet_id].sounds = self.kept.get(pet_id, {}).get("sounds") is True
         pet.set_mood(self.desk.mood(pet_id, self.verdict.mood, time.time()))
         if not self.verdict.hidden:
             self.out[pet_id].appear()
@@ -105,7 +123,7 @@ class App:
         if window:
             if self.desk.holder is window:
                 self.desk.hide()
-            self.kept[pet_id] = {**self.place_of(window), "out": False}
+            self.kept[pet_id] = {**self.kept.get(pet_id, {}), **self.place_of(window), "out": False}
             window.vanish()
             window.deleteLater()                  # its pictures are large, so let them go
         self.show_state()
@@ -115,6 +133,11 @@ class App:
         if pet_id in self.out:
             self.send_home(pet_id)
         else:
+            if self.swapping in self.out:         # it takes the other one's place
+                place = self.place_of(self.out[self.swapping])
+                self.send_home(self.swapping)
+                self.kept[pet_id] = {**self.kept.get(pet_id, {}), "x": place["x"], "y": place["y"]}
+            self.swapping = ""
             self.quiet.asked = False              # asking for a pet means wanting to see it
             self.look_around()
             self.bring_out(pet_id)
@@ -127,11 +150,65 @@ class App:
         if self.pets_window:
             self.pets_window.show_out()
 
+    # what a pet is like
+    def base_nature(self, pet_id: str) -> Nature:
+        e = self.library.entries[pet_id]
+        return natures.nature(e.pet.number if e.pet and not e.own else 0)
+
+    def nature_of(self, pet_id: str) -> Nature:
+        return self.base_nature(pet_id).changed(self.kept.get(pet_id, {}).get("nature"))
+
+    def lines_of(self, pet_id: str) -> tuple[str, ...]:
+        e = self.library.entries[pet_id]
+        return natures.tidy_lines(self.kept.get(pet_id, {}).get("lines"), e.pet.number if e.pet and not e.own else 0)
+
+    def remarks(self) -> dict[str, tuple[float, tuple[str, ...]]]:
+        return {i: (w.pet.brain.nature.silence, self.lines_of(i)) for i, w in self.out.items()}
+
+    def keep(self, pet_id: str, what: str, value: object) -> None:
+        """Remember one of the user's choices about a pet. None goes back to the original."""
+        mine = {k: v for k, v in self.kept.get(pet_id, {"out": False}).items() if k != what}
+        self.kept[pet_id] = mine if value is None else {**mine, what: value}
+
+    def set_nature(self, pet_id: str, nature: Nature) -> None:
+        before = self.nature_of(pet_id)
+        self.keep(pet_id, "nature", None if nature == self.base_nature(pet_id) else nature.as_dict())
+        if window := self.out.get(pet_id):
+            window.pet.set_nature(nature)
+            if nature.size != before.size:
+                window.reshape(self.library.entries[pet_id].pet.scaled(nature.scale))
+            window.wake()
+
+    def set_lines(self, pet_id: str, lines: list[str] | None) -> None:
+        self.keep(pet_id, "lines", lines)
+        self.save()
+
+    def set_sounds(self, pet_id: str, on: bool) -> None:
+        self.keep(pet_id, "sounds", on or None)
+        if window := self.out.get(pet_id):
+            window.sounds = on
+            window.sound("cheer")
+        self.save()
+
+    def own_items(self, pet_id: str) -> list[Item]:
+        return [Item("Change pet", lambda: self.change(pet_id)),
+                Item(f"{self.library.entries[pet_id].name}'s settings", lambda: self.open_nature(pet_id))]
+
+    def change(self, pet_id: str) -> None:
+        self.swapping = pet_id
+        self.open_pets()
+        self.pets_window.show_all()
+        self.pets_window.say(f"Pick the pet that takes {self.library.entries[pet_id].name}'s place.")
+
     # the shelf
     def picture(self, pet_id: str, pose: str = "idle") -> QImage:
         return still(self.library.entries[pet_id].folder / "big.webp", pose)
 
     def bring_forward(self, window) -> None:
+        if not window.property("keys"):           # the same shortcuts in every window
+            window.setProperty("keys", True)
+            QShortcut(QKeySequence("Ctrl+,"), window, self.open_settings)
+            QShortcut(QKeySequence("Ctrl+Q"), window, self.quit)
         window.show()
         window.raise_()
         window.activateWindow()
@@ -142,6 +219,34 @@ class App:
             self.pets_window = PetsWindow(self, self.open_add)
         self.pets_window.show_out()
         self.bring_forward(self.pets_window)
+
+    def open_nature(self, pet_id: str) -> None:
+        if self.nature_window is None:
+            self.nature_window = NatureWindow(self)
+        self.nature_window.show_pet(pet_id)
+        self.bring_forward(self.nature_window)
+
+    def open_settings(self) -> None:
+        if self.settings_window is None:
+            self.settings_window = SettingsWindow(self)
+        self.settings_window.refresh()
+        self.bring_forward(self.settings_window)
+
+    def open_welcome(self) -> None:
+        if self.welcome_window is None:
+            self.welcome_window = WelcomeWindow(self)
+        self.bring_forward(self.welcome_window)
+
+    def open_community(self) -> None:
+        if self.community_window is None:
+            self.community_window = CommunityWindow(self)
+        self.bring_forward(self.community_window)
+        self.community_window.load()
+
+    def open_more(self) -> None:
+        if self.more_window is None:
+            self.more_window = MoreWindow()
+        self.bring_forward(self.more_window)
 
     def open_add(self, path: Path | None = None) -> None:
         if self.add_window is None:
@@ -227,11 +332,30 @@ class App:
         self.quiet.asked = not self.quiet.asked
         self.look_around()
 
+    def set_keys(self, keys: Keys) -> bool:
+        """Another shortcut for hiding. False if the system won't give it to us, and then the old one stays."""
+        if not system.hide_hotkey(self.hide_or_show, keys):
+            system.hide_hotkey(self.hide_or_show, self.keys)
+            return False
+        self.keys = keys
+        self.show_state()
+        self.save()
+        return True
+
+    def set_max_out(self, most: int) -> None:
+        self.max_out = most
+        self.save()
+
     def switch_quiet(self, on: bool) -> None:
         self.quiet.rules.on = on
+        self.rules_changed()
+
+    def rules_changed(self) -> None:
         self.look_around()
         self.show_state()
         self.save()
+        if self.settings_window:
+            self.settings_window.refresh()
 
     # focus and reminders
     def desk_changed(self) -> None:
@@ -269,6 +393,8 @@ class App:
     def switch_nudge(self, kind: str, on: bool) -> None:
         self.desk.nudges.switch(kind, on)
         self.save()
+        if self.settings_window:
+            self.settings_window.refresh()
 
     # the desktop changing
     def use_world(self, world: World) -> None:
@@ -289,8 +415,8 @@ class App:
         return {"x": round(b.x, 1), "y": round(b.y, 1), "out": True, "level": window.pet.brain.level}
 
     def save(self) -> None:
-        self.kept.update({pet_id: self.place_of(w) for pet_id, w in self.out.items()})
-        store.save(self.file, {**self.saved, "pets": self.kept, "max_out": self.max_out,
+        self.kept.update({pet_id: {**self.kept.get(pet_id, {}), **self.place_of(w)} for pet_id, w in self.out.items()})
+        store.save(self.file, {**self.saved, "pets": self.kept, "max_out": self.max_out, "hotkey": self.keys.as_dict(),
                                "quiet": self.quiet.rules.as_dict(),
                                "focus": self.desk.focus.as_dict(), "nudges": self.desk.nudges.as_dict()})
 
