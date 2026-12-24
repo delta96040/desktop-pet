@@ -5,7 +5,7 @@ from collections.abc import Callable
 from weakref import WeakValueDictionary
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
-from PySide6.QtGui import QCursor, QImage, QPainter, QPixmap
+from PySide6.QtGui import QColor, QCursor, QFont, QFontMetricsF, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from petapp import paths
@@ -15,6 +15,7 @@ from petapp.engine.pet import ASKS, Pet
 from petapp.pets.loader import PetFiles
 from petapp.platform import system
 from petapp.platform.base import Item
+from petapp.ui import theme
 from petapp.ui.match import draw_cup
 from petapp.ui.menus import show_menu
 
@@ -56,6 +57,7 @@ class PetWindow(QWidget):
         self.measure()
         self.extra_items, self.own_items = extra_items, own_items      # focus at the top of its menu, its settings lower down
         self.sounds = False
+        self.label = self.name = self.kind = ""               # a viewer's name, and which pet they have
         pet.brain.pointer = self.pointer
         self.moved: Callable[[], None] | None = None          # tells the sign to come along
         self.passing: bool | None = None
@@ -166,6 +168,8 @@ class PetWindow(QWidget):
         f = self.feet()
         if self.pet.mood == "break" and self.pet.body.state == "ground":
             draw_cup(p, f.x() + self.pet.body.half + 8, f.y() + 1)
+        if self.label:
+            self.draw_label(p)
         p.translate(0, -self.pet.lift)
         if self.pet.body.state == "held":           # swings from the scruff of its neck
             grip = QPointF(f.x(), MARGIN + self.tall * 0.3)
@@ -178,6 +182,21 @@ class PetWindow(QWidget):
         p.translate(-f)
         p.drawPixmap(QRectF((self.width() - self.wide) / 2, MARGIN, self.wide, self.tall),
                      self.sheet, QRectF(self.picture_rect()))
+
+    def draw_label(self, p: QPainter) -> None:
+        """A small paper tag above the pet. It never tilts or flips with it."""
+        font = theme.font(12, QFont.Weight.DemiBold)
+        m = QFontMetricsF(font)
+        text = m.elidedText(self.label, Qt.TextElideMode.ElideRight, self.width() - 16)
+        wide, c = m.horizontalAdvance(text) + 12, self.pet.player.clip
+        top = self.feet().y() - (c.ground - c.top) * self.files.points
+        tag = QRectF((self.width() - wide) / 2, max(1.0, top - 24), wide, 20)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(QColor(theme.INK), 1.5))
+        p.setBrush(QColor(theme.PAPER))
+        p.drawRoundedRect(tag, 2, 2)
+        p.setFont(font)
+        p.drawText(tag, Qt.AlignmentFlag.AlignCenter, text)
 
     # the mouse
     def solid(self, at: QPoint) -> bool:

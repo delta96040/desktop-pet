@@ -108,7 +108,8 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 - **7 Ready for friends:** the app is called AnyPets. `packaging/make_dmg.sh` makes the Mac disk image (64 MB). `packaging/windows.iss` makes the Windows installer, for one person, with no administrator password, and `tests/live_install.py` installs, updates and removes it on GitHub's Windows computer. Install guide in `docs/INSTALL.md`, licences in `licences/`. 229 tests.
 - **After 7:** pets hold on where you put them and use Mac widgets. Our pets come in two looks, Drawn (`resources/pets`, 64 pictures each) and Toy (`resources/toys`, 126 each), both made by `art/bake.py`. One size slider for every pet.
 - **0.2.0, catching up with DPET:** copies, "Ask it to", jumping to keys (`tests/test_crowd.py`), alarms and reminder times (`features/alarms.py`, `ui/alarms_window.py`, `tests/test_alarms.py`), and `tests/live_crowd.py` for the real screen. A copy is called `shiba#2` in the code; `kind()` in `app.py` gives the pet it belongs to. 288 tests. Measured: 1 pet 4% of one core while lively, 20 pets 17 to 19% and 223 MB.
-- **What DPET has that we don't:** its Twitch stream mode. Its Workshop is our Community, which can't work until the repository is public.
+- **0.3.0, Twitch mode:** `features/stream.py` (reading lines, who has a pet), `ui/chat.py` (the connection), `stream.py` (viewers' pets), `ui/stream_window.py`. `tests/test_stream.py` uses a pretend Twitch, `tests/live_stream.py` the real one. 307 tests. Measured with ten viewers: 15% of one core, 213 MB.
+- DPET's Workshop is our Community, which can't work until the repository is public.
 
 **Making a release:** change the version in `src/petapp/__init__.py` and `pyproject.toml`, run `uv lock`, then `packaging/make_dmg.sh` and the Windows workflow. Never change the bundle identifier or the installer's AppId, or updates and "Open at login" break.
 

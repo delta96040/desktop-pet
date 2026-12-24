@@ -21,6 +21,8 @@ from petapp.ui.community_window import CommunityWindow
 from petapp.ui.credits import CreditsDialog
 from petapp.ui.more_window import MoreWindow
 from petapp.ui.nature_window import LinesDialog, NatureWindow
+from petapp.ui import chat
+from petapp.ui.stream_window import StreamWindow
 from petapp.ui.settings_window import AppsDialog, SettingsWindow
 from petapp.ui.welcome_window import WelcomeWindow
 
@@ -61,6 +63,9 @@ for scheme, n in ((Qt.ColorScheme.Light, "light"), (Qt.ColorScheme.Dark, "dark")
     snap(AppsDialog(app, w), f"apps-{n}")
     snap(CreditsDialog(app.library), f"credits-{n}")
     snap(MoreWindow(), f"more-{n}")
+    app.stream.chat.state, app.stream.channel = (chat.OFF, "") if n == "light" else (chat.ON, "mychannel")
+    snap(StreamWindow(app), f"twitch-{n}")
+    app.stream.chat.state = chat.OFF
     app.desk.alarms.list = []
     snap(AlarmsWindow(app), f"noalarms-{n}")
     app.desk.alarms.list = [Alarm("07:30", "Wake up", "weekdays"), Alarm("13:00", "Lunch with the team downstairs", "daily", False), Alarm("18:45", "", "once")]

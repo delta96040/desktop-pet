@@ -106,6 +106,7 @@ The boxes and pets carry all the colour. Windows around them stay plain, so the 
 - **Copies:** "Duplicate" in a pet's menu makes another one hop out beside it, up to 20 pets. Copies share its settings and don't use up "Different pets out at once". "Keep only this one" sends the rest home, and so does clicking the box. Pets copying themselves is off at first, and stops at 8.
 - **Ask it to** walk, climb, dance, sit or sleep, from its menu. It does so even at Still, or while you type.
 - **Jump when I press a key:** off at first. One at a time, or all together. Only the number of key presses is known, never which.
+- **Twitch mode** (agreed 24 December 2026): off until you press Connect, every time. Each viewer who chats gets a pet with a paper name tag, always the same pet for the same person. It joins chat as a guest that can only read. Viewers' names are never saved and their messages never shown. "Keep … away" in a viewer's pet's menu lasts until you disconnect. Pets added for home use only are never given to viewers. These pets don't count towards your own.
 - **Mac widgets** on the desktop are walked on and climbed like windows. Rows of them make one path.
 - **Reduce Motion on:** boxes open at once, the flame holds still, and pets stand and sit with no hops or bounces.
 

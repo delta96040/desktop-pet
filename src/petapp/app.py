@@ -22,6 +22,7 @@ from petapp.pets.library import Library
 from petapp.pets.loader import PetFiles
 from petapp.platform import system
 from petapp.platform.base import Item, Keys
+from petapp.stream import Stream
 from petapp.ui.add_window import AddWindow
 from petapp.ui.alarms_window import AlarmsWindow
 from petapp.ui.box import still
@@ -33,6 +34,7 @@ from petapp.ui.nature_window import NatureWindow
 from petapp.ui.pet_window import PetWindow
 from petapp.ui.pets_window import PetsWindow
 from petapp.ui.settings_window import SettingsWindow
+from petapp.ui.stream_window import StreamWindow
 from petapp.ui.tray import Tray
 from petapp.ui.watcher import Watcher
 from petapp.ui.welcome_window import WelcomeWindow
@@ -69,7 +71,7 @@ class App:
         self.library.clear_bench()
         self.quiet = Quiet(Rules.read(self.saved.get("quiet"), system.USUAL_APPS))
         self.verdict, self.ticked = Verdict(), time.perf_counter()
-        self.watcher = Watcher(lambda: [] if self.verdict.hidden else [w.pet for w in self.out.values()], self.use_world)
+        self.watcher = Watcher(lambda: [] if self.verdict.hidden else [w.pet for w in self.everyone], self.use_world)
         self.desk = Desk(self.saved.get("focus"), self.saved.get("nudges"), lambda: self.out, self.desk_changed, self.open_focus,
                          self.remarks, self.saved.get("alarms"), lambda: system.play(paths.resources() / "sounds" / "cheer.wav"))
         self.called = ""                          # a pet that came out only to ring an alarm
@@ -82,6 +84,8 @@ class App:
         self.community_window: CommunityWindow | None = None
         self.more_window: MoreWindow | None = None
         self.alarms_window: AlarmsWindow | None = None
+        self.stream_window: StreamWindow | None = None
+        self.stream = Stream(self, self._section("stream"))
         self.keys = Keys.read(self.saved.get("hotkey")) or system.HIDE_KEYS
         self.swapping = ""                        # the pet to replace with the next one picked from the shelf
         self.link = Link(self.heard)
@@ -143,6 +147,11 @@ class App:
             self.out[pet_id].appear()
             self.watcher.start()
         return True
+
+    @property
+    def everyone(self) -> list[PetWindow]:
+        """Your pets, and the ones of viewers in Twitch mode."""
+        return [*self.out.values(), *self.stream.pets.values()]
 
     @property
     def full(self) -> bool:
@@ -212,7 +221,7 @@ class App:
             self.save()
 
     def show_state(self) -> None:
-        self.tray.show_state(bool(self.out), self.verdict.hidden, self.quiet.rules.on)
+        self.tray.show_state(bool(self.everyone), self.verdict.hidden, self.quiet.rules.on)
         self.tray.show_focus(self.desk.focus)
         if self.pets_window:
             self.pets_window.show_out()
@@ -321,6 +330,12 @@ class App:
             self.alarms_window = AlarmsWindow(self)
         self.alarms_window.refresh()
         self.bring_forward(self.alarms_window)
+
+    def open_stream(self) -> None:
+        if self.stream_window is None:
+            self.stream_window = StreamWindow(self)
+        self.stream_window.refresh()
+        self.bring_forward(self.stream_window)
 
     def open_more(self) -> None:
         if self.more_window is None:
@@ -447,11 +462,11 @@ class App:
 
     def show_or_hide(self) -> None:
         if self.verdict.hidden:
-            for window in self.out.values():
+            for window in self.everyone:
                 window.vanish()
             return
         self.watcher.look(time.perf_counter())    # the windows have probably moved meanwhile
-        for window in self.out.values():
+        for window in self.everyone:
             window.appear()
         self.watcher.start()
 
@@ -486,6 +501,8 @@ class App:
         self.size = size
         for pet_id, window in self.out.items():
             window.reshape(self.files_of(pet_id))
+        for window in self.stream.pets.values():
+            window.reshape(self.files_of(window.kind))
 
     def set_look(self, style: str) -> None:
         """Our own pets, drawn or as toys. They change where they are, and pets the user added stay the same."""
@@ -497,6 +514,8 @@ class App:
             entry = self.library.entries.get(kind(pet_id))
             if entry and entry.pet and not entry.own:
                 window.dress(self.files_of(pet_id))
+        for window in self.stream.pets.values():
+            window.dress(self.files_of(window.kind))
         self.pets_changed()
         for w in (self.settings_window, self.focus_window, self.welcome_window):
             if w:
@@ -567,7 +586,7 @@ class App:
 
     # the desktop changing
     def use_world(self, world: World) -> None:
-        for window in self.out.values():
+        for window in self.everyone:
             window.pet.set_world(world)
             window.wake()
 
@@ -589,10 +608,11 @@ class App:
                                "jumps": self.jumps, "multiply": self.multiply, "hotkey": self.keys.as_dict(),
                                "quiet": self.quiet.rules.as_dict(),
                                "focus": self.desk.focus.as_dict(), "nudges": self.desk.nudges.as_dict(),
-                               "alarms": self.desk.alarms.as_dict()})
+                               "alarms": self.desk.alarms.as_dict(), "stream": self.stream.as_dict()})
 
     def quit(self) -> None:
         self.save()
+        self.stream.stop()
         self.link.close()
         QApplication.quit()
 

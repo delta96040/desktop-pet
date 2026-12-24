@@ -62,6 +62,7 @@ class Tray(QSystemTrayIcon):
         self.menu.addAction("Open your pets", app.open_pets)
         self.menu.addAction("Add a pet", app.open_add)
         self.menu.addAction("Community", app.open_community)
+        self.menu.addAction("Twitch", app.open_stream)
         self.menu.addSeparator()
         self.focus_line = self.menu.addAction("", lambda: app.focus_items()[0].action())
         self.menu.addAction("Focus timer", app.open_focus)

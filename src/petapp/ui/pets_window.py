@@ -298,6 +298,7 @@ class PetsWindow(QWidget):
         name = self.app.library.entries[pet_id].name
         for i in self.app.same(pet_id):
             self.app.send_home(i)
+        self.app.stream.pet_gone(pet_id)
         if self.app.library.remove(pet_id, lambda p: QFile.moveToTrash(str(p))):
             self.app.forget(pet_id)
             self.say(f"{name} is in the Trash.")
