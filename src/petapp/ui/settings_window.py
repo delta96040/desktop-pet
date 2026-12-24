@@ -2,15 +2,16 @@
 import sys
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QComboBox, QDialog, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+from petapp.engine.nature import lean
 from petapp.features.nudges import KINDS
 from petapp.platform import system
 from petapp.platform.base import Keys
 from petapp.ui import theme
-from petapp.ui.controls import Switch, TwoSides, row
+from petapp.ui.controls import Switch, TwoSides, row, slider_row
 from petapp.ui.credits import CreditsDialog
 
 if TYPE_CHECKING:
@@ -23,7 +24,7 @@ CHOICES = (1, 2, 3, 5)
 
 class SettingsWindow(TwoSides):
     def __init__(self, app: "App") -> None:
-        super().__init__("Settings", 860, 610)
+        super().__init__("Settings", 860, 720)
         self.app = app
         rules = app.quiet.rules
         self.quiet = Switch("Stay quiet while I work", changed=app.switch_quiet)
@@ -39,6 +40,21 @@ class SettingsWindow(TwoSides):
             inside.addWidget(w)
         self.column.addWidget(self.sub)
 
+        self.heading("Your pets")
+        self.look = QComboBox(font=theme.font(14))
+        self.look.setAccessibleName("Look of our pets")
+        for name, style in (("Drawn", "drawn"), ("Toy", "toy")):
+            self.look.addItem(name, style)
+        self.look.activated.connect(lambda _: app.set_look(self.look.currentData()))
+        self.column.addWidget(row("Look of our pets", self.look))
+        self.later = QTimer(self, singleShot=True, interval=600, timeout=app.save)     # not on every step of the slider
+        line, self.size_by = slider_row("Size of every pet", "Small", "Large", self.sized, bold=False)
+        self.column.addWidget(line)
+        self.most = QComboBox(font=theme.font(14))
+        self.most.setAccessibleName("Pets out at once")
+        self.most.activated.connect(lambda _: app.set_max_out(int(self.most.currentText())))
+        self.column.addWidget(row("Pets out at once", self.most))
+
         self.heading("Reminders", "Two an hour at most, and never while you type.")
         self.nudges = {}
         for kind, (name, _sign, _minutes) in KINDS.items():
@@ -48,10 +64,6 @@ class SettingsWindow(TwoSides):
         self.heading("Everyday")
         self.keys = KeysButton(app)
         self.column.addWidget(row("Hide every pet, from any app", self.keys))
-        self.most = QComboBox(font=theme.font(14))
-        self.most.setAccessibleName("Pets out at once")
-        self.most.activated.connect(lambda _: app.set_max_out(int(self.most.currentText())))
-        self.column.addWidget(row("Pets out at once", self.most))
         self.login = Switch("Open at login" if sys.platform == "darwin" else "Start with Windows", changed=self.at_login)
         self.column.addWidget(row(self.login.accessibleName(), self.login))
         self.column.addWidget(row("Who made what", self.button("Credits", lambda: CreditsDialog(app.library, self).exec())))
@@ -81,6 +93,8 @@ class SettingsWindow(TwoSides):
         for kind, s in self.nudges.items():
             s.setChecked(kind in app.desk.nudges.on)
         self.keys.rest()
+        self.look.setCurrentIndex(self.look.findData(app.library.style))
+        self.size_by.setValue(app.size)
         counts = sorted({*CHOICES, app.max_out})
         self.most.clear()
         self.most.addItems([str(n) for n in counts])
@@ -90,12 +104,18 @@ class SettingsWindow(TwoSides):
         self.login.setChecked(bool(login))
         entries = app.library.entries
         self.stage.show_pet((entries.get(next(iter(app.out), "")) or entries["shiba"]).pet)
-        self.stage.act("sleep" if rules.on else "happy")
+        self.stage.act("sleep" if rules.on else "happy", lean(app.size, 2.0))
         self.word.setText(QUIET if rules.on else LIVELY)
 
     def rule(self, name: str, on: bool) -> None:
         setattr(self.app.quiet.rules, name, on)
         self.app.rules_changed()
+
+    def sized(self) -> None:
+        if self.size_by.value() != self.app.size:
+            self.app.set_size(self.size_by.value())
+            self.later.start()
+        self.stage.act(self.stage.move_name, lean(self.app.size, 2.0))
 
     def edit_apps(self) -> None:
         AppsDialog(self.app, self).exec()

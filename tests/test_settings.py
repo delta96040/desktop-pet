@@ -321,3 +321,83 @@ def test_links_open_in_the_browser(app, monkeypatch):
     for b in app.more_window.buttons:
         b.click()
     assert opened == [a[3] for a in community.ARTISTS] and all(u.startswith("https://") for u in opened)
+
+
+# drawn or toy
+def test_the_look_changes_at_once_everywhere_and_is_remembered(app):
+    app.open_settings()
+    app.open_pets()
+    app.open_nature("tabby")
+    app.open_welcome()
+    app.open_focus()
+    w, pet, drawn = app.window, app.pet, app.window.sheet.cacheKey()
+    assert w.files.sheet.parent.parent.name == "pets" and app.settings_window.look.currentText() == "Drawn"
+    pet.player.play("idle")
+    while pet.player.index < 11:                 # further than a drawn clip goes
+        pet.player.advance(pet.player.due)
+    at, tall = (pet.body.x, pet.body.y), pet.tall
+    app.settings_window.look.setCurrentIndex(1)
+    app.settings_window.look.activated.emit(1)
+    assert w.files.sheet.parent.parent.name == "toys" and w.sheet.cacheKey() != drawn and app.pet is pet
+    assert pet.player.name == "idle" and (pet.body.x, pet.body.y) == at and pet.tall == pytest.approx(tall, rel=0.06)
+    for shown in (app.pets_window.boxes["frog"].file, app.welcome_window.boxes["frog"].file, app.nature_window.stage.pet.sheet,
+                  app.settings_window.stage.pet.sheet, app.focus_window.picture.file):
+        assert shown.parent.parent.name == "toys"
+    assert saved(app)["look"] == "toy"
+    again = Easy()
+    assert again.library.style == "toy" and again.library.entries["tabby"].folder.parent.name == "toys"
+    app.set_look("drawn")
+    pet.player.play("sleep")
+    pet.player.advance(9)
+    app.grab = w.grab()                           # still draws
+    assert w.files.sheet.parent.parent.name == "pets" and saved(app)["look"] == "drawn"
+
+
+@pytest.mark.parametrize("odd", [7, "3d", None, ["toy"]])
+def test_an_odd_look_means_drawn(app, odd):
+    app.save()
+    data = json.loads(app.file.read_text()) | {"look": odd}
+    app.file.write_text(json.dumps(data))
+    assert Easy().library.style == "drawn"
+
+
+def test_both_looks_have_the_same_pets_and_moves(app):
+    from petapp.pets.library import Library
+    drawn, toy = Library("drawn").entries, Library("toy").entries
+    assert list(drawn) == list(toy) and len(drawn) == 30
+    for i, d in drawn.items():
+        t = toy[i].pet
+        assert (d.pet.name, d.pet.number, set(d.pet.clips)) == (t.name, t.number, set(t.clips)) and d.pet.big.is_file(), i
+        assert d.pet.tall == pytest.approx(t.tall, rel=0.06) and d.pet.hang_length == pytest.approx(t.hang_length, rel=0.08), i
+        assert d.pet.pictures < 0.6 * t.pictures, i
+
+
+# the size of every pet
+def test_every_pet_changes_size_at_once_and_it_is_remembered(app):
+    app.toggle("frog")
+    frog, tabby = app.out["frog"].pet, app.pet
+    was, x = (frog.tall, tabby.tall), tabby.body.x
+    app.open_settings()
+    s = app.settings_window.size_by
+    assert s.value() == 50
+    s.setValue(100)
+    assert (frog.tall, tabby.tall) == pytest.approx((was[0] * 2, was[1] * 2)) and tabby.body.x == x
+    f = app.window.feet()
+    assert app.window.y() + f.y() == pytest.approx(tabby.body.y, abs=1)              # still on the floor
+    s.setValue(0)
+    assert tabby.tall == pytest.approx(was[1] / 2)
+    app.open_nature("tabby")                      # its own size counts on top
+    app.nature_window.sliders["size"].setValue(100)
+    assert tabby.tall == pytest.approx(was[1] * 1.6 / 2) and frog.tall == pytest.approx(was[0] / 2)
+    s.setValue(100)
+    assert tabby.tall == pytest.approx(was[1] * 2.5)                                 # never larger than this
+    app.set_look("toy")
+    assert tabby.tall == pytest.approx(was[1] * 2.5, rel=0.06)
+    assert saved(app)["size"] == 100 and Easy().size == 100
+
+
+@pytest.mark.parametrize("odd,size", [(-5, 0), (900, 100), ("big", 50), (None, 50), (True, 50)])
+def test_an_odd_size_is_put_right(app, odd, size):
+    app.save()
+    app.file.write_text(json.dumps(json.loads(app.file.read_text()) | {"size": odd}))
+    assert Easy().size == size

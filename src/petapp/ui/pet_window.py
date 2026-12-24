@@ -34,8 +34,7 @@ class PetWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
         self.setAccessibleName(files.name)
         self.files, self.pet, self.send_home, self.level_changed = files, pet, send_home, level_changed
-        self.image = QImage(str(files.sheet)).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
-        self.sheet = QPixmap.fromImage(self.image)
+        self.load()
         self.measure()
         self.extra_items, self.own_items = extra_items, own_items      # focus at the top of its menu, its settings lower down
         self.sounds = False
@@ -48,6 +47,18 @@ class PetWindow(QWidget):
         self.clock = QTimer(self, singleShot=True, timeout=self.beat)
         self.clock.setTimerType(Qt.TimerType.PreciseTimer)
         self.mouse = QTimer(self, interval=50, timeout=self.check_pointer)
+
+    def load(self) -> None:
+        self.image = QImage(str(self.files.sheet)).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+        self.sheet = QPixmap.fromImage(self.image)
+
+    def dress(self, files: PetFiles) -> None:
+        """The same pet in another look, carrying on with what it was doing."""
+        self.files = files
+        self.load()
+        self.pet.wear(files.clips)
+        self.reshape(files)
+        self.update()
 
     def measure(self) -> None:
         self.wide, self.tall = (v * self.files.points for v in self.files.cell)

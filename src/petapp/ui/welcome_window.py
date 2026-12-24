@@ -117,6 +117,14 @@ class WelcomeWindow(QWidget):
         self.app.show_over_full_screen()
         self.show_tips()
 
+    def refresh(self) -> None:
+        """The pets are drawn another way now."""
+        for pet_id, b in self.boxes.items():
+            b.file, b.art = self.app.library.entries[pet_id].folder / "big.webp", None
+            b.update()
+        if self.chosen:
+            self.stage.show_pet(self.app.library.entries[self.chosen].pet)
+
     def go_back(self) -> None:
         if self.chosen in self.app.out:
             self.app.send_home(self.chosen)

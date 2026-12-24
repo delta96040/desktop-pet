@@ -12,12 +12,13 @@ from petapp import paths, store
 from petapp.command import send
 from petapp.desk import Desk
 from petapp.engine.brain import LEVELS
-from petapp.engine.nature import Nature
+from petapp.engine.nature import Nature, lean
 from petapp.engine.pet import Pet
 from petapp.engine.quiet import Quiet, Rules, Signals, Verdict
 from petapp.engine.world import World
 from petapp.pets import natures
 from petapp.pets.library import Library
+from petapp.pets.loader import PetFiles
 from petapp.platform import system
 from petapp.platform.base import Item, Keys
 from petapp.ui.add_window import AddWindow
@@ -36,6 +37,7 @@ from petapp.ui.welcome_window import WelcomeWindow
 
 FIRST = "tabby"
 MAX_OUT = 3
+SIZES = (0.35, 2.5)  # the smallest and largest a pet can be, whatever its own size and the size of every pet say
 NOTICE = 500        # milliseconds between looks at what the person is doing
 
 
@@ -46,8 +48,10 @@ class App:
         self.kept: dict[str, dict] = {k: v for k, v in self._section("pets").items() if isinstance(v, dict)}
         limit = self.saved.get("max_out")
         self.max_out = limit if isinstance(limit, int) and limit > 0 else MAX_OUT
+        size = self.saved.get("size")
+        self.size = max(0, min(100, size)) if type(size) is int else 50      # of every pet: 0 is half, 100 is double
         self.out: dict[str, PetWindow] = {}
-        self.library = Library()
+        self.library = Library(self.saved.get("look") if self.saved.get("look") in ("drawn", "toy") else "drawn")
         self.library.clear_bench()
         self.quiet = Quiet(Rules.read(self.saved.get("quiet"), system.USUAL_APPS))
         self.verdict, self.ticked = Verdict(), time.perf_counter()
@@ -104,7 +108,7 @@ class App:
         if len(self.out) >= self.max_out or entry is None or entry.pet is None:
             return False
         nature = self.nature_of(pet_id)
-        files = entry.pet.scaled(nature.scale)
+        files = self.files_of(pet_id)
         kept, world = self.kept.get(pet_id, {}), self.watcher.world
         x, y = self.starting_point(kept, world)
         level = kept.get("level") if kept.get("level") in LEVELS else "Calm"
@@ -179,7 +183,7 @@ class App:
         if window := self.out.get(pet_id):
             window.pet.set_nature(nature)
             if nature.size != before.size:
-                window.reshape(self.library.entries[pet_id].pet.scaled(nature.scale))
+                window.reshape(self.files_of(pet_id))
             window.wake()
 
     def set_lines(self, pet_id: str, lines: list[str] | None) -> None:
@@ -349,6 +353,35 @@ class App:
         self.max_out = most
         self.save()
 
+    def files_of(self, pet_id: str) -> PetFiles:
+        """A pet at the size it should be: its own size, and the size of every pet."""
+        by = self.nature_of(pet_id).scale * lean(self.size, 2.0)
+        return self.library.entries[pet_id].pet.scaled(max(SIZES[0], min(SIZES[1], by)))
+
+    def set_size(self, size: int) -> None:
+        """Every pet at once. The window that asks for it saves when it's done moving."""
+        self.size = size
+        for pet_id, window in self.out.items():
+            window.reshape(self.files_of(pet_id))
+
+    def set_look(self, style: str) -> None:
+        """Our own pets, drawn or as toys. They change where they are, and pets the user added stay the same."""
+        if style == self.library.style:
+            return
+        self.library.style = style
+        self.library.refresh()
+        for pet_id, window in self.out.items():
+            entry = self.library.entries.get(pet_id)
+            if entry and entry.pet and not entry.own:
+                window.dress(self.files_of(pet_id))
+        self.pets_changed()
+        for w in (self.settings_window, self.focus_window, self.welcome_window):
+            if w:
+                w.refresh()
+        if self.nature_window and self.nature_window.pet_id in self.library.entries:
+            self.nature_window.show_pet(self.nature_window.pet_id)
+        self.save()
+
     def switch_quiet(self, on: bool) -> None:
         self.quiet.rules.on = on
         self.rules_changed()
@@ -423,7 +456,7 @@ class App:
 
     def save(self) -> None:
         self.kept.update({pet_id: {**self.kept.get(pet_id, {}), **self.place_of(w)} for pet_id, w in self.out.items()})
-        store.save(self.file, {**self.saved, "pets": self.kept, "max_out": self.max_out, "hotkey": self.keys.as_dict(),
+        store.save(self.file, {**self.saved, "pets": self.kept, "max_out": self.max_out, "look": self.library.style, "size": self.size, "hotkey": self.keys.as_dict(),
                                "quiet": self.quiet.rules.as_dict(),
                                "focus": self.desk.focus.as_dict(), "nudges": self.desk.nudges.as_dict()})
 

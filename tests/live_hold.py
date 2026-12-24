@@ -1,7 +1,7 @@
 """Does what a person does with the mouse: carries a pet to the sides, the top, the middle, and throws it. Uses the
 real app on the real screen, but sends the mouse events only to the pet's own window. About a minute.
 
-usage: live_hold.py folder
+usage: live_hold.py folder [size of every pet, 0 to 100]
 """
 import json
 import os
@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 os.environ["PETAPP_DATA"] = tempfile.mkdtemp()
 Path(os.environ["PETAPP_DATA"], "settings.json").write_text(json.dumps(
-    {"version": 2, "quiet": {"on": False}, "pets": {"slime": {"out": True, "x": 700, "y": 900, "level": "Calm"}}}))
+    {"version": 2, "size": int(sys.argv[2]) if len(sys.argv) > 2 else 50, "quiet": {"on": False}, "pets": {"slime": {"out": True, "x": 700, "y": 900, "level": "Calm"}}}))
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication

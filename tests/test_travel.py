@@ -347,3 +347,18 @@ def test_a_row_of_widgets_is_one_path():
     assert covered.walkable(200, next(e for e in covered.ledges if e.win == 2)) == (16, 300)
     p = pet(w, x=560, y=409, act="walk", way=-1, level="Still")
     assert until(p, lambda: p.body.x < 200) and p.body.y == 409 and p.body.host == 1
+
+
+@pytest.mark.parametrize("by", [0.35, 0.5, 2.0, 2.5])
+def test_pets_of_every_size_get_about(by):
+    w = world((16, 409, 344, 344), (376, 409, 344, 344), (900, 300, 400, 400))
+    p = Pet(CLIPS, w, 700, 890, 26 * by, "Playful", random.Random(3), 110 * by, 37 * by, 108 * by)
+    seen = set()
+    for i in range(20 * 60 * 25):                 # twenty minutes
+        p.tick(0.04, i * 0.04)
+        seen.add(p.body.state)
+        assert -20 <= p.body.x <= 1420 and p.body.y <= FLOOR + 1
+    assert {"ground", "wall", "hang", "air"} <= seen
+    for x, y, state in ((20, 600, "wall"), (700, 60, "hang")):
+        put(p, x, y)
+        assert until(p, lambda: p.body.state == state, 0.6), (x, y)

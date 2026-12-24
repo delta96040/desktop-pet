@@ -106,6 +106,7 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 - Pet pictures now come from `art/pets3d.js`, not the mockup copy.
 
 - **7 Ready for friends:** the app is called AnyPets. `packaging/make_dmg.sh` makes the Mac disk image (64 MB). `packaging/windows.iss` makes the Windows installer, for one person, with no administrator password, and `tests/live_install.py` installs, updates and removes it on GitHub's Windows computer. Install guide in `docs/INSTALL.md`, licences in `licences/`. 229 tests.
+- **After 7:** pets hold on where you put them and use Mac widgets. Our pets come in two looks, Drawn (`resources/pets`, 64 pictures each) and Toy (`resources/toys`, 126 each), both made by `art/bake.py`. One size slider for every pet. 258 tests.
 
 **Making a release:** change the version in `src/petapp/__init__.py` and `pyproject.toml`, run `uv lock`, then `packaging/make_dmg.sh` and the Windows workflow. Never change the bundle identifier or the installer's AppId, or updates and "Open at login" break.
 

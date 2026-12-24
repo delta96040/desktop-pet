@@ -70,6 +70,12 @@ class Pet(Travel):
         self.brain.nature = nature
         self.brain.plan = replace(self.brain.plan, left=min(self.brain.plan.left, 1.0), pace=self.brain.plan.pace * faster)
 
+    def wear(self, clips: dict[str, Clip]) -> None:
+        """New pictures for the same moves."""
+        now = self.player
+        self.player = Player(clips)
+        self.player.play(now.name, now.rate)
+
     def set_size(self, half: float, tall: float, reach: float, hang_length: float) -> None:
         if self.body.state == "hang":
             self.body.y += hang_length - self.hang_length      # its hands stay where they are

@@ -65,7 +65,7 @@ def row(text: str, *controls: QWidget, bold: bool = False) -> QWidget:
     return w
 
 
-def slider_row(name: str, low: str, high: str, moved: Callable[[], None]) -> tuple[QWidget, Slider]:
+def slider_row(name: str, low: str, high: str, moved: Callable[[], None], bold: bool = True) -> tuple[QWidget, Slider]:
     w, s = QWidget(), Slider()
     grid = QGridLayout(w)
     grid.setContentsMargins(0, 7, 0, 8)
@@ -74,7 +74,7 @@ def slider_row(name: str, low: str, high: str, moved: Callable[[], None]) -> tup
     grid.setColumnMinimumWidth(0, 88)
     grid.setColumnStretch(1, 1)
     grid.setColumnStretch(2, 1)
-    grid.addWidget(QLabel(name, font=theme.font(14, QFont.Weight.DemiBold)), 0, 0)
+    grid.addWidget(QLabel(name, font=theme.font(14, QFont.Weight.DemiBold if bold else QFont.Weight.Normal)), 0, 0)
     grid.addWidget(s, 0, 1, 1, 2)
     grid.addWidget(QLabel(low, objectName="hint", font=theme.font(13)), 1, 1)
     grid.addWidget(QLabel(high, objectName="hint", font=theme.font(13)), 1, 2, alignment=Qt.AlignmentFlag.AlignRight)

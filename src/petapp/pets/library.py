@@ -14,6 +14,7 @@ from petapp.pets.loader import PetError, PetFiles, load_pet
 from petapp.pets.pack import describe, unpack, write_pack
 
 OWN = "own-"        # starts the id of every pet the user added
+LOOKS = {"drawn": "pets", "toy": "toys"}      # how our pets are drawn, and where each set of pictures is
 
 
 @dataclass(frozen=True)
@@ -34,14 +35,15 @@ class Entry:
 
 
 class Library:
-    def __init__(self) -> None:
+    def __init__(self, style: str = "drawn") -> None:
+        self.style = style
         self.own_place = paths.user_data() / "pets"
         self.backups = paths.user_data() / "backups"
         self.entries: dict[str, Entry] = {}
         self.refresh()
 
     def refresh(self) -> None:
-        ours = sorted((p.parent for p in (paths.resources() / "pets").glob("*/pet.json")), key=lambda f: f.name)
+        ours = sorted((p.parent for p in (paths.resources() / LOOKS[self.style]).glob("*/pet.json")), key=lambda f: f.name)
         entries = sorted((self.look(f, f.name) for f in ours), key=lambda e: e.pet.number if e.pet else 0)
         if self.own_place.is_dir():
             entries += [self.look(f, f.name) for f in sorted(self.own_place.iterdir())

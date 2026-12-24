@@ -101,6 +101,8 @@ The boxes and pets carry all the colour. Windows around them stay plain, so the 
 - A box opens in 0.45 s and the pet follows just after. Other changes take under 0.2 s.
 - Only pets move without being asked. No fades on scroll, no pulsing, no glow.
 - **Where you put it down matters:** let go beside a side of the screen or a window and it holds on and climbs. Let go at the top and it hangs. Throw it at a side and it catches on. Let go anywhere else and it drops, then soon goes climbing by itself.
+- **Two looks for our own pets** (agreed 24 December 2026): **Drawn**, flat colour with an ink outline, is what everyone starts with. **Toy**, soft and shiny, is a choice in Settings under "Your pets". Same pets, same moves. Pets that people add stay as their artist made them. Samples: `design/previews/looks.gif`.
+- **Size:** one slider for every pet in Settings, from half to double. Each pet's own Size slider counts on top.
 - **Mac widgets** on the desktop are walked on and climbed like windows. Rows of them make one path.
 - **Reduce Motion on:** boxes open at once, the flame holds still, and pets stand and sit with no hops or bounces.
 

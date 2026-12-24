@@ -219,7 +219,7 @@ Decided 23 December 2026, after round 1's flat placeholder pets fell short.
 - **DPET's look is 3D:** soft, toy-like models with big heads, simple faces, costumes and props. Ours match that level with our own characters.
 - **The app plays pictures, not 3D.** Each pet is built in 3D, then every pose is saved as see-through images. The app stays light, and imported GIFs and sprites work in the same way.
 - **One shared body, many characters.** Round 3 has 30 pets. Nearly all share one body, and every one has four moves (stand, walk, cheer, sleep).
-- **Made in code, no Blender.** **The toy look is chosen** (23 December 2026) over a drawn look with flat colour and ink outlines. Both are in `design/previews/art-styles.png`.
+- **Made in code, no Blender.** **Two looks since 24 December 2026:** Drawn (flat colour, ink outline) comes first, and Toy is a choice in Settings. Both come from the same models. See `design/previews/looks.png`.
 - **Every pet gets one thing to remember it by:** a scarf, a lantern, an umbrella in its spines. No plain recolours.
 
 ---
