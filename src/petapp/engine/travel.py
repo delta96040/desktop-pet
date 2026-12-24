@@ -11,6 +11,7 @@ HANDS = 0.4                   # how far up its body the wall must reach
 HOP = 0.3                     # seconds to get over a corner
 GRIP = 2.0                    # hands overlap the edge, so there is no gap
 JUMP = 200.0                  # how high it can jump to catch the bottom of a window
+ENDINGS = ("hang", "hang", "leap", "leap", "down")   # what it does up the side of the screen
 LEAVE = {"Still": 0.0, "Calm": 0.35, "Playful": 0.6}  # chance of getting off at the end of a window
 
 
@@ -38,6 +39,7 @@ class Travel:
         self.target: Wall | None = None
         self.hop: Hop | None = None
         self.side, self.way, self.left = -1, -1, 0.0   # which wall, up or down, seconds left hanging
+        self.ending, self.goal = "hang", 0.0           # up the side of the screen: what then, and how high
 
     def let_go(self, vx: float = 0.0, vy: float = 0.0) -> None:
         self.target = self.hop = None
@@ -57,7 +59,7 @@ class Travel:
         if plan.act == "climb":
             if self.target is None and not self.find_wall(edge, lo, hi):
                 plan.act = "walk"
-            elif self.walk_to_wall(dt):
+            elif self.walk_to_wall(dt, lo, hi):
                 return
         b.x += plan.way * WALK * plan.pace * dt
         if lo >= hi:
@@ -97,40 +99,54 @@ class Travel:
         def good(w: Wall) -> bool:
             return (w.win != edge.win and lo <= self.beside(w) <= hi and w.y1 >= edge.y - JUMP
                     and w.y0 <= edge.y - self.tall and self.top_of(w) is not None)
-        near = sorted((w for w in self.world.walls if good(w)), key=lambda w: abs(self.beside(w) - self.body.x))
-        self.target = near[0] if near else None
+        def near(w: Wall) -> float:
+            return abs(self.beside(w) - self.body.x)
+        windows = [w for w in self.world.walls if good(w)]
+        sides = [w for w in self.world.sides if w.y0 <= edge.y - 2 * self.tall and w.y1 >= edge.y - JUMP
+                 and lo - self.reach <= self.beside(w) <= hi + self.reach]
+        choice = windows if windows and (not sides or self.brain.rng.random() < 0.65) else sides
+        self.target = min(choice, key=near, default=None)
+        if self.target:                           # long enough to get there
+            self.brain.plan.left = max(self.brain.plan.left, near(self.target) / (WALK * self.brain.plan.pace) + 1)
         return self.target is not None
 
     def top_of(self, w: Wall) -> Ledge | None:
         box, corner = self.world.window(w.win), self.world.corner(w.win, w.side)
         return corner if box and corner and abs(box.y - w.y0) < 1 else None
 
-    def walk_to_wall(self, dt: float) -> bool:
+    def walk_to_wall(self, dt: float, lo: float, hi: float) -> bool:
         """True once it has started to climb."""
         b, plan = self.body, self.brain.plan
-        gap = self.beside(self.target) - b.x
+        gap = min(max(self.beside(self.target), lo), hi) - b.x
         if abs(gap) > WALK * plan.pace * dt:
             plan.way = 1 if gap > 0 else -1
             return False
         w, self.target = self.target, None
         b.x, b.host, b.state = self.beside(w), w.win, "wall"
         self.side, self.way, self.flip = w.side, -1, w.side > 0
+        if w.win < 0:
+            self.ending = "hang" if self.brain.next or self.brain.level == "Still" else self.brain.rng.choice(ENDINGS)
+            top = w.y0 + self.tall * 1.05
+            self.goal = top if self.ending == "hang" else self.brain.rng.uniform(top, max(top, w.y1 - 2 * self.tall))
         catch = w.y1 + self.tall * HANDS - 6
         if catch < b.y:                           # the window stops short of the floor
             self.hop, b.state = Hop((b.x, b.y), (b.x, catch), "up"), "hop"
         self.player.play("climb", plan.pace)
         return True
 
-    # on the side of a window
+    # on the side of a window, or of the screen
     def climb(self, dt: float) -> None:
         b, box = self.body, self.world.window(self.body.host)
         wall = self.world.wall(b.host, self.side, b.y - self.tall * HANDS)
-        if box is None or wall is None:
+        if wall is None or (box is None and wall.win >= 0):
             self.off_the_end(box)
             return
         y0 = b.y
         b.x, b.y = self.beside(wall), b.y + self.way * CLIMB * self.brain.plan.pace * dt
-        if self.way < 0 and b.y <= box.y + self.tall * 0.45:
+        if self.way < 0 and box is None:
+            if b.y <= self.goal:
+                self.enough(wall)
+        elif self.way < 0 and b.y <= box.y + self.tall * 0.45:
             top = self.top_of(wall)
             if top is None:
                 self.let_go()
@@ -140,6 +156,17 @@ class Travel:
         elif self.way > 0 and (edge := self.world.landing(b.x, y0 + 0.01, b.y)):
             b.stand(edge)
             self.settle()
+
+    def enough(self, side: Wall) -> None:
+        """High enough up the side of the screen."""
+        b = self.body
+        if self.ending == "down":
+            self.way = 1
+        elif self.ending == "hang" and b.y - side.y0 < self.tall * 1.1:
+            x = side.x + side.side * max(b.half * 1.3, self.reach)
+            self.hop, b.state = Hop((b.x, b.y), (x, side.y0 + self.hang_length - GRIP), "hang"), "hop"
+        else:
+            self.let_go(side.side * self.brain.rng.uniform(160, 420), -420)
 
     def off_the_end(self, box) -> None:
         """Ran out of window on the way down. Hang from the bottom if there's room, or drop."""
@@ -191,6 +218,10 @@ class Travel:
         b = self.body
         self.target = None                        # look again; it may have moved
         if b.state in ("air", "held"):
+            return
+        if b.host is not None and b.host < 0:
+            if old.screens != new.screens:        # the side it was on may have moved
+                self.let_go()
             return
         if b.host is not None:
             was, now = old.window(b.host), new.window(b.host)

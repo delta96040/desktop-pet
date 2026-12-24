@@ -44,7 +44,8 @@ class Ledge:
 
 @dataclass(frozen=True)
 class Wall:
-    """The side of a window that can be seen. side is -1 for its left edge, 1 for its right."""
+    """Something to climb, with the pet on its left (side -1) or right (side 1): the side of a window that
+    can be seen, or a side of the screen. Screens count down from -1, so they never clash with windows."""
     x: float
     y0: float
     y1: float
@@ -72,8 +73,20 @@ class World:
         self.screens, self.windows = screens, tuple(windows)
         self.ledges = [Ledge(s.x, s.right, s.bottom) for s in screens]
         self.walls: list[Wall] = []
+        self.sides = [w for i, s in enumerate(screens) for w in self._screen_sides(-1 - i, s)]
         for i, w in enumerate(self.windows):
             self._add_edges(w, [f.box for f in self.windows[:i]])
+
+    def _screen_sides(self, win: int, s: Rect) -> list[Wall]:
+        """Its left and right, except where another screen carries on."""
+        out = []
+        for side, x in ((1, s.x), (-1, s.right)):
+            tall = [(s.y, s.bottom)]
+            for o in self.screens:
+                if o is not s and o.x - 1 <= x <= o.right + 1:
+                    tall = cut(tall, o.y, o.bottom)
+            out += [Wall(x, lo, hi, side, win) for lo, hi in tall if hi - lo >= MIN_WALL]
+        return out
 
     def _add_edges(self, w: Window, front: list[Rect]) -> None:
         """Only the parts of a window that can be seen count."""
@@ -153,8 +166,8 @@ class World:
         return max(lo, left), min(hi, right)
 
     def wall(self, win: int | None, side: int, y: float) -> Wall | None:
-        """The side of this window, if it can be seen at this height."""
-        return next((w for w in self.walls if w.win == win and w.side == side and w.y0 - 1 <= y <= w.y1 + 1), None)
+        """The side of this window or screen, if it can be climbed at this height."""
+        return next((w for w in (*self.walls, *self.sides) if w.win == win and w.side == side and w.y0 - 1 <= y <= w.y1 + 1), None)
 
     def corner(self, win: int, side: int) -> Ledge | None:
         """The top edge beside this corner, if the corner itself can be seen."""

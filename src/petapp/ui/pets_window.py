@@ -234,6 +234,8 @@ class PetsWindow(QWidget):
                      "which is the most at one time. Send one home first.")
         else:
             self.app.toggle(pet_id)
+            if pet_id in self.app.out and self.app.verdict.hidden == "full screen":
+                self.say(f"{entry.name} is out, but hides while an app fills the screen. You can change that in Settings.")
 
     def repair(self, pet_id: str) -> None:
         name = self.app.library.entries[pet_id].name

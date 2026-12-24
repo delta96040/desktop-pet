@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -63,6 +64,10 @@ for scheme, n in ((Qt.ColorScheme.Light, "light"), (Qt.ColorScheme.Dark, "dark")
     w.chosen = "bolt"
     w.show_tips()
     snap(w, f"tips-{n}")
+    app.verdict = replace(app.verdict, hidden="full screen")
+    w.show_tips()
+    snap(w, f"hiding-{n}")
+    app.verdict = replace(app.verdict, hidden="")
     w = CommunityWindow(app)
     w.fill_mine()
     w.fetch.get = lambda url, _limit, done: done(shared(url), "")

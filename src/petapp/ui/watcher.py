@@ -46,7 +46,7 @@ class Watcher(QObject):
         now, pets = time.perf_counter(), list(self.pets())
         if not pets:
             return                                # started again when a pet comes out
-        riding = any(p.body.host is not None for p in pets)
+        riding = any(p.body.host is not None and p.body.host >= 0 for p in pets)
         if riding:
             down = system.button_down()
             if down and not self.down:

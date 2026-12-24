@@ -22,7 +22,7 @@ def upgrade(data: dict) -> dict:
     """Version 1 knew only the tabby, and only in settings.json."""
     if data["version"] == 1 and "pets" not in data:
         tabby = {k: data[k] for k in ("x", "y", "out", "level") if k in data}
-        return {"version": VERSION, "pets": {"tabby": tabby}}
+        return {"version": VERSION, "pets": {"tabby": tabby} if tabby.get("out") else {}}    # nothing out: start afresh
     return data
 
 

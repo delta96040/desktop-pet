@@ -33,16 +33,25 @@ class Brain:
         self.level, self.rng, self.nature = level, rng or random.Random(), nature
         self.pointer: Callable[[], float | None] = lambda: None      # how far your pointer is, to the right
         self.plan, self.reduced = Plan("idle", 2.0), False
+        self.next: list[str] = []         # things to do first, in this order
 
     def set_level(self, level: str) -> None:
         self.level = level
         self.choose()
+
+    def show_off(self) -> None:
+        """Someone just brought it out, so it shows what it can do before settling into its own ways."""
+        self.next = ["happy", "climb", "sit", "walk"]
 
     def choose(self) -> None:
         mood = {a: m for a, m in MOODS[self.level].items() if not self.reduced or a in QUIET_MOVES}
         options = [a for a in mood if a != self.plan.act] or list(mood)
         likely = self.nature.weights(mood)
         pace = (1.7 if self.level == "Playful" else 1.0) * self.nature.pace
+        while self.next:
+            if (act := self.next.pop(0)) in mood:
+                self.plan = Plan(act, self.rng.uniform(*mood[act][1:]), self.rng.choice((-1, 1)), pace)
+                return
         if "walk" in mood and (visit := self.visit(pace)):
             self.plan = visit
             return

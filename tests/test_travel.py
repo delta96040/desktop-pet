@@ -87,7 +87,7 @@ def test_climbs_up_and_stands_on_top():
 def test_a_window_far_above_the_floor_is_out_of_reach():
     p = pet(world((800, 300, 400, 300)), act="climb")
     p.tick(1 / 60, 0)
-    assert p.target is None
+    assert p.target.win < 0                       # so it takes the side of the screen
 
 
 def test_climbs_the_right_side_facing_left():
@@ -103,10 +103,69 @@ def test_does_not_climb_a_corner_it_cannot_see():
     assert p.target is None or p.target.win != 3
 
 
-def test_nothing_to_climb_means_a_walk():
+@pytest.mark.parametrize("boxes", [(), ((0, 25, 1400, 875),)], ids=["empty desktop", "one app fills the screen"])
+@pytest.mark.parametrize("ending", ["hang", "leap", "down"])
+@pytest.mark.parametrize("x, side", [(300.0, 1), (1100.0, -1)])
+def test_climbs_the_side_of_the_screen(boxes, ending, x, side, monkeypatch):
+    monkeypatch.setattr("petapp.engine.travel.ENDINGS", (ending,))
+    p, seen, high = pet(world(*boxes), x=x, act="climb"), [], [FLOOR]
+
+    def look():
+        high[0] = min(high[0], p.body.y)
+        if p.body.state not in seen[-1:]:
+            seen.append(p.body.state)
+        assert 0 <= p.body.x <= 1400 and p.body.y - 110 >= 25 - 6    # never cut off at the top
+        if p.body.state == "wall":
+            assert p.body.x == pytest.approx(35 if side > 0 else 1365) and p.flip == (side > 0)
+        return len(seen) > 2 and p.body.state == "ground"
+    assert until(p, look, 60)
+    assert seen == {"hang": ["ground", "wall", "hop", "hang", "air", "ground"], "leap": ["ground", "wall", "air", "ground"],
+                    "down": ["ground", "wall", "ground"]}[ending]
+    assert high[0] < FLOOR - 200 and p.body.host is None
+
+
+def test_no_climbing_between_two_screens_that_touch():
+    w = world(screens=(SCREEN, Rect(1400, 25, 1000, 600)))
+    assert {(s.x, s.y0, s.y1, s.side) for s in w.sides} == {(0, 25, 900, 1), (1400, 625, 900, -1), (2400, 25, 625, -1)}
+
+
+def test_lets_go_when_the_screen_changes():
     p = pet(world(), act="climb")
-    p.tick(1 / 60, 0)
-    assert p.brain.plan.act == "walk" and p.body.state == "ground"
+    assert until(p, lambda: p.body.state == "wall" and p.body.y < 700)
+    p.set_world(world((300, 500, 400, 300)))
+    assert p.body.state == "wall"                 # a window opening makes no difference
+    p.set_world(world(screens=(Rect(0, 25, 1200, 800),)))
+    assert p.body.state == "air"
+
+
+@pytest.mark.parametrize("level", ["Calm", "Playful"])
+def test_climbs_often_even_when_one_app_fills_the_screen(level):
+    p, now, climbs, was = pet(world((0, 25, 1400, 875)), level=level), 0.0, 0, ""
+    p.brain.plan.left = 0
+    while now < 3600:
+        dt = min(p.wait, 0.25)
+        now += dt
+        p.tick(dt, now)
+        climbs += p.body.state == "wall" != was
+        was = p.body.state
+    assert climbs >= 20
+
+
+def test_shows_off_when_brought_out():
+    p, seen = pet(world((0, 25, 1400, 875))), []
+    p.brain.show_off()
+    p.brain.plan.left = 0
+
+    def look():
+        if p.player.name not in seen:
+            seen.append(p.player.name)
+        return {"happy", "climb", "hang", "fall", "sit", "walk"} <= set(seen)
+    assert until(p, look, 75, keep=False), seen
+    p = pet(world(), level="Still")               # never more than its level allows
+    p.brain.show_off()
+    for _ in range(20):
+        p.brain.choose()
+        assert p.brain.plan.act in ("sit", "sleep")
 
 
 def test_hangs_from_the_bottom_then_drops():

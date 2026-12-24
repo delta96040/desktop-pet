@@ -102,7 +102,7 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 - **3 Quiet Engine:** done on Mac. 90 tests, and `tests/live_quiet.py` 6 of 6. Load from `tests/live_load.py`: 0.9% sitting, 4.5 to 4.8% walking. That is close to the 5% limit, so measure again after every milestone. `engine/quiet.py` decides everything; `platform/` only reports. "Stay quiet while I work" starts on, as in the approved mockup, and is in the menu bar menu until Settings exists.
 - **4 Useful:** done on Mac. Focus sessions (saved end time, burning match, a drink at the break), four reminders, and the `pet` command (`pet run -- make build`, `pet say "text"`), which ships inside the app. 123 tests, plus `tests/live_command.py` on the packaged app.
 - **5 Bring your own:** done on Mac. Shimeji packs (English and Japanese settings, or none), GIF, APNG, WebP, sprite sheets, folders of named pictures and single pictures. The Pets shelf, "Add a pet", repair, and `.petpack` files. 182 tests. `tests/run.sh` runs them side by side.
-- **6 The cast:** done on Mac. All 30 pets with all ten moves (each looked at by eye), personality, sounds, things pets say, Settings, first launch, Community, Find more pets and credits. 209 tests. Packaged app: `tests/live_command.py` 5 of 5, `tests/live_quiet.py` 6 of 6, first launch opens Welcome. Load: about 1% sitting, 4.7 to 5.2% walking, the same as the commit before when measured in turns. 117 MB.
+- **6 The cast:** done on Mac. All 30 pets with all ten moves (each looked at by eye), personality, sounds, things pets say, Settings, first launch, Community, Find more pets and credits. 227 tests. Packaged app: `tests/live_command.py` 5 of 5, `tests/live_quiet.py` 6 of 6, first launch opens Welcome. Load: about 1% sitting, 4.7 to 5.2% walking, the same as the commit before when measured in turns. 117 MB.
 - Pet pictures now come from `art/pets3d.js`, not the mockup copy.
 
 **Lessons**
@@ -124,6 +124,9 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 - Labels use a font each system already has (Futura Condensed on Mac, Impact on Windows) until the shared one is chosen.
 - `tests/draw_shelf.py` draws the Pets and Add windows. Lay windows out with `WA_DontShowOnScreen`; a bare `grab()` hides layout mistakes.
 
+- **Pets climb the sides of the screen too** (24 December). The user said the pets didn't climb. Replaying an hour against their real desktop gave 0 climbs: one app filled the screen, and only window sides could be climbed. Every test had a small window in it, so none noticed. Now about 60 climbs an hour on Calm and 165 on Playful, on that same desktop. Test new behaviour with one app filling the screen, not only with a tidy scene.
+- **Opening the app must always show something.** With a settings file from the first version and no pet out, it opened with nothing on screen. Now: Welcome, or the Pets window. When an app fills the screen, Welcome and Pets say that the new pet is hiding, and Welcome offers "Show it anyway".
+- A pet that is brought out shows its moves first: cheer, climb, hang, sit, walk. `tests/live_moves.py` watches this on the real screen.
 - Personality sliders only act inside the chosen level (Still, Calm, Playful); 50 changes nothing. `engine/nature.py` holds all the sums.
 - In Community, only ids made of small letters, digits and dashes are used, so every address stays inside our own folder. Files have size limits, and pets pass the same checks as any opened file.
 - `tests/draw_settings.py` draws the windows from milestone 6 in light and dark.

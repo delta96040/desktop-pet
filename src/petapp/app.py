@@ -90,6 +90,8 @@ class App:
                 self.bring_out(pet_id)
         if not self.kept:
             self.open_welcome()
+        elif not self.out:                        # opening the app must always show something
+            self.open_pets()
         self.show_state()
         self.autosave.start()
         self.notice.start()
@@ -140,7 +142,8 @@ class App:
             self.swapping = ""
             self.quiet.asked = False              # asking for a pet means wanting to see it
             self.look_around()
-            self.bring_out(pet_id)
+            if self.bring_out(pet_id):
+                self.out[pet_id].pet.brain.show_off()
             self.show_state()
             self.save()
 
@@ -348,6 +351,10 @@ class App:
 
     def switch_quiet(self, on: bool) -> None:
         self.quiet.rules.on = on
+        self.rules_changed()
+
+    def show_over_full_screen(self) -> None:
+        self.quiet.rules.full_screen = False
         self.rules_changed()
 
     def rules_changed(self) -> None:

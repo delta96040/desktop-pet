@@ -79,6 +79,8 @@ class WelcomeWindow(QWidget):
         buttons.setSpacing(10)
         buttons.addWidget(done)
         buttons.addWidget(another)
+        self.anyway = QPushButton("Show it anyway", font=theme.font(14, QFont.Weight.DemiBold), clicked=self.show_anyway)
+        buttons.addWidget(self.anyway)
         buttons.addStretch()
         column.addSpacing(24)
         column.addLayout(buttons)
@@ -97,8 +99,11 @@ class WelcomeWindow(QWidget):
 
     def show_tips(self) -> None:
         e = self.app.library.entries[self.chosen]
-        self.title.setText(f"{e.name} is out")
-        texts = (("Drag to pick it up", "Let go while moving to throw it."),
+        hiding = self.app.verdict.hidden == "full screen"
+        self.title.setText(f"{e.name} is hiding" if hiding else f"{e.name} is out")
+        self.anyway.setVisible(hiding)
+        texts = (("An app is filling your screen", "Pets keep out of its way, and come back when you leave full screen.") if hiding else
+                 ("Drag to pick it up", "Let go while moving to throw it."),
                  ("Right-click for its menu", "Focus timer, personality and sending it home."),
                  (f"Press {self.app.keys.text} to hide every pet", "Works from any app."))
         for (top, under), (a, b) in zip(self.tips, texts):
@@ -107,6 +112,10 @@ class WelcomeWindow(QWidget):
         self.stage.show_pet(e.pet)
         self.stage.act("happy")
         self.pages.setCurrentIndex(1)
+
+    def show_anyway(self) -> None:
+        self.app.show_over_full_screen()
+        self.show_tips()
 
     def go_back(self) -> None:
         if self.chosen in self.app.out:

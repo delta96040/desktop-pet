@@ -188,6 +188,35 @@ def test_first_launch(app, tmp_path, monkeypatch):
             a.send_home(i)
 
 
+def test_opening_the_app_always_shows_something(app, tmp_path, monkeypatch):
+    monkeypatch.setenv("PETAPP_DATA", str(tmp_path / "old"))
+    (tmp_path / "old").mkdir()
+    file = tmp_path / "old/settings.json"
+    for text, seen in (('{"version": 1, "x": 473.9, "y": 956, "out": false, "level": "Calm"}', "welcome_window"),
+                       ('{"version": 2, "pets": {"frog": {"out": false}}}', "pets_window")):
+        file.write_text(text)
+        a = Easy()
+        a.start()
+        assert not a.out and getattr(a, seen).isVisible()
+        a.link.close()
+        getattr(a, seen).close()
+
+
+def test_says_so_when_full_screen_hides_the_new_pet(app, tmp_path, monkeypatch):
+    monkeypatch.setattr(system, "full_screen", lambda: True)
+    app.open_welcome()
+    w = app.welcome_window
+    w.boxes["frog"].click()
+    wait(lambda: w.pages.currentIndex() == 1)
+    assert w.title.text() == "Frog is hiding" and not app.out["frog"].isVisible()
+    app.open_pets()
+    app.box("slime").click()
+    assert "Slime is out, but hides" in app.pets_window.word.text()
+    w.anyway.click()
+    assert w.title.text() == "Frog is out" and app.out["frog"].isVisible() and w.anyway.isHidden()
+    assert saved(app)["quiet"]["full_screen"] is False
+
+
 # community
 @pytest.fixture
 def server(app, tmp_path, monkeypatch):
