@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+site/mockups/
+site/public/assets/pets/

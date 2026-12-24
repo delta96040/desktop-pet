@@ -128,3 +128,7 @@ Gradients behind content, frosted panels, rows of identical rounded cards, emoji
 - **Name: settled.** AnyPets. The code keeps the internal name `petapp`.
 - **App icon:** the tabby on a gold label with a red circle and a striking strip, from `art/icon.py`.
 - **Label font**, as above.
+
+## Website
+
+Same Matchbox look; see [docs/SITE.md](docs/SITE.md).
