@@ -91,7 +91,7 @@ class Tray(QSystemTrayIcon):
 
     def show_focus(self, focus: Focus) -> None:
         self.focus_line.setText("Stop focus" if focus.running else f"Start {focus.minutes} min focus")
-        self.setToolTip("Desktop pets")
+        self.setToolTip("AnyPets")
 
     def show_state(self, any_out: bool, hidden: str, quiet: bool) -> None:
         self.why.setText(WHY_HIDDEN.get(hidden, ""))

@@ -4,9 +4,9 @@ About 10 minutes. Write down any number that doesn't do what it says.
 
 **Get it**
 1. On the PC, sign in to GitHub in the browser and open the link to the build.
-2. At the bottom, under Artifacts, click **DesktopPet-Windows**. A zip file downloads.
-3. Right-click the zip, choose **Extract All**, and open the folder.
-4. Double-click **DesktopPet.exe**. Windows may say it protected your PC, because the app isn't signed yet. If you're happy to go on, click **More info**, then **Run anyway**.
+2. At the bottom, under Artifacts, click **AnyPets-Windows**. A zip file downloads.
+3. Double-click the zip, then double-click **AnyPets-0.1.0-Setup** inside it.
+4. Windows may say it protected your PC, because the app isn't signed. If you're happy to go on, click **More info**, then **Run anyway**. Click Install, then Finish.
 
 **First launch**
 
@@ -32,4 +32,6 @@ About 10 minutes. Write down any number that doesn't do what it says.
 15. In a pet's settings, turn on Sounds, then click the pet. You hear a short sound.
 16. If you have two screens, carry the pet to the other one.
 
-To remove it: right-click the icon, choose Quit, turn off Start with Windows first if you used it, and delete the folder.
+**Removing it**
+
+17. Turn off Start with Windows, quit, then open Windows Settings, Apps, Installed apps, AnyPets, Uninstall. It goes away without an error.

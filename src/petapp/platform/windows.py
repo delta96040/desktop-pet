@@ -215,7 +215,7 @@ def running_apps() -> list[tuple[str, str]]:
     return sorted(found.items(), key=lambda x: x[1].casefold())
 
 
-RUN, ENTRY = r"Software\Microsoft\Windows\CurrentVersion\Run", "DesktopPet"
+RUN, ENTRY = r"Software\Microsoft\Windows\CurrentVersion\Run", "AnyPets"
 
 
 def at_login() -> bool | None:

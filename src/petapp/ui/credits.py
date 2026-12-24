@@ -4,6 +4,7 @@ from html import escape
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QLabel, QScrollArea, QVBoxLayout, QWidget
 
+from petapp import __version__
 from petapp.pets.labels import ORIGINS
 from petapp.pets.library import Library
 from petapp.ui import theme
@@ -21,6 +22,8 @@ def text(library: Library) -> str:
         if intro:
             out.append(f"<p style='margin:0 0 4px 0;color:{c['second']}'>{intro}</p>")
         out.extend(f"<p style='margin:3px 0'>{escape(a)}<br><span style='color:{c['second']}'>{escape(b)}</span></p>" for a, b in lines)
+    out.append(f"<p style='margin:18px 0 4px 0'><b>AnyPets {__version__}</b></p><p style='margin:0;color:{c['second']}'>Free and open source, "
+               "under the MIT licence.</p>")
     ours = [e for e in library.entries.values() if e.pet and not e.own]
     part("The pets that came with the app", [(e.name, ORIGINS[e.pet.number]) for e in ours if e.pet.number in ORIGINS],
          f"All {len(ours)} are our own designs, shared under CC BY 4.0. These six are our take on characters that are free to use:")

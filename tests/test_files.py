@@ -47,3 +47,23 @@ def test_missing_files(tmp_path):
     (tmp_path / "pet.json").write_text(json.dumps(GOOD))
     with pytest.raises(PetError, match="Dot is missing"):
         load_pet(tmp_path, "user:dot")
+
+
+def test_pets_and_settings_move_to_the_new_name(tmp_path, monkeypatch):
+    from petapp import paths
+    monkeypatch.delenv("PETAPP_DATA", raising=False)
+    monkeypatch.setattr(paths, "user_data_dir", lambda name, appauthor: str(tmp_path / name))
+    (tmp_path / "petapp/pets").mkdir(parents=True)
+    (tmp_path / "petapp/settings.json").write_text("mine")
+    assert paths.user_data() == tmp_path / "AnyPets"
+    assert (tmp_path / "AnyPets/settings.json").read_text() == "mine" and not (tmp_path / "petapp").exists()
+    (tmp_path / "petapp").mkdir()                 # never over what is already there
+    assert paths.user_data() == tmp_path / "AnyPets" and (tmp_path / "AnyPets/settings.json").read_text() == "mine"
+
+
+def test_one_version_number_everywhere():
+    import tomllib
+    from petapp import __version__
+    from pathlib import Path
+    project = tomllib.loads((Path(__file__).resolve().parent.parent / "pyproject.toml").read_text("utf-8"))["project"]
+    assert project["version"] == __version__

@@ -1,0 +1,17 @@
+AnyPets is free and open source. These are the licences of the parts it is built from.
+
+AnyPets itself      MIT, see LICENSE in the project
+The 30 built-in pets, their pictures, sounds and icon
+                    Creative Commons Attribution 4.0 (CC BY 4.0)
+                    https://creativecommons.org/licenses/by/4.0/
+                    Credit: "AnyPets, github.com/delta96040/desktop-pet"
+Qt 6, PySide6 and Shiboken6
+                    LGPL 3 (LGPL-3.0.txt, which builds on GPL-3.0.txt)
+                    Used unchanged, as separate library files inside the app, so
+                    you can swap in your own build of them. Source code:
+                    https://code.qt.io and https://download.qt.io
+Python              Python.txt
+Pillow              Pillow.txt
+platformdirs        platformdirs.txt
+PyObjC (Mac only)   PyObjC.txt
+PyInstaller         PyInstaller.txt (its exception allows any app to be packaged)

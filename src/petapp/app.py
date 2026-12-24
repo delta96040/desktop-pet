@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QTimer
-from PySide6.QtGui import QGuiApplication, QImage, QKeySequence, QShortcut
+from PySide6.QtGui import QGuiApplication, QIcon, QImage, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication
 
 from petapp import paths, store
@@ -451,6 +451,7 @@ class PetApplication(QApplication):
 def main() -> int:
     qt = PetApplication(sys.argv[:1])
     qt.setApplicationName(paths.NAME)
+    qt.setWindowIcon(QIcon(str(paths.resources() / "icon.png")))
     qt.setQuitOnLastWindowClosed(False)
     system.start()
     file = next((Path(a).absolute() for a in sys.argv[1:] if Path(a).suffix.lower() == ".petpack" and Path(a).exists()), None)

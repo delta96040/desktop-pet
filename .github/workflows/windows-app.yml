@@ -6,7 +6,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,15 +23,27 @@ jobs:
           $env:PETAPP_DATA = "$env:RUNNER_TEMP\petdata"
           New-Item -ItemType Directory -Force $env:PETAPP_DATA | Out-Null
           '{"version": 2, "pets": {"tabby": {"out": true}}}' | Set-Content -Encoding ascii "$env:PETAPP_DATA/settings.json"
-          $p = Start-Process dist/DesktopPet/DesktopPet.exe -PassThru
+          $p = Start-Process dist/AnyPets/AnyPets.exe -PassThru
           Start-Sleep 12
           $p.Refresh()
           if ($p.HasExited) { throw "It closed by itself with code $($p.ExitCode)" }
           "Processor: {0:N1}% of one core, memory {1:N0} MB" -f (100 * $p.CPU / 12), ($p.WorkingSet64 / 1MB)
           Stop-Process $p
-      - run: uv run --no-sync python tests/live_command.py dist/DesktopPet/DesktopPet.exe dist/DesktopPet/pet.exe
+      - run: uv run --no-sync python tests/live_command.py dist/AnyPets/AnyPets.exe dist/AnyPets/pet.exe
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup isn't on this computer" }
+          $version = (Select-String -Path src/petapp/__init__.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
+          & $iscc /Qp "/DVersion=$version" packaging/windows.iss
+          if ($LASTEXITCODE) { throw "The installer wasn't made" }
+          Get-ChildItem dist/*.exe | ForEach-Object { "{0} {1:N0} MB" -f $_.Name, ($_.Length / 1MB) }
+      - name: Install, update and remove it
+        shell: pwsh
+        run: uv run --no-sync python tests/live_install.py (Get-ChildItem dist/AnyPets-*-Setup.exe).FullName
       - uses: actions/upload-artifact@v4
         with:
-          name: DesktopPet-Windows
-          path: dist/DesktopPet
+          name: AnyPets-Windows
+          path: dist/AnyPets-*-Setup.exe
           retention-days: 14
