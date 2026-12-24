@@ -3,9 +3,9 @@
 About 10 minutes. Write down any number that doesn't do what it says.
 
 **Get it**
-1. On the PC, sign in to GitHub in the browser and open the link to the build.
-2. At the bottom, under Artifacts, click **AnyPets-Windows**. A zip file downloads.
-3. Double-click the zip, then double-click **AnyPets-0.3.0-Setup** inside it.
+1. On the PC, open https://github.com/delta96040/desktop-pet/releases in the browser. No sign-in is needed.
+2. Under Assets, click the newest file that ends in **Setup.exe**. If the browser warns you about it, choose to keep it.
+3. Double-click the file you downloaded.
 4. Windows may say it protected your PC, because the app isn't signed. If you're happy to go on, click **More info**, then **Run anyway**. Click Install, then Finish.
 
 **First launch**
