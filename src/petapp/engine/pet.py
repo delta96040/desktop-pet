@@ -9,7 +9,8 @@ from petapp.engine.travel import Travel
 from petapp.engine.world import World
 
 SQUASH = 0.22  # seconds
-MOODS = {"typing": "tap", "listening": "idle", "settled": "sit", "away": "sleep"}  # set by the Quiet Engine
+MOODS = {"typing": "tap", "listening": "idle", "settled": "sit", "away": "sleep",
+         "focus": "sit", "break": "idle"}         # what it does when something other than its own mind decides
 
 
 class Pet(Travel):
@@ -128,7 +129,7 @@ class Pet(Travel):
         elif state == "ground" and (self.pleased > 0 or self.mood):
             left = self.pleased if self.pleased > 0 else 1.0
         elif state == "wall" or self.brain.plan.act in ("walk", "climb"):
-            return 1 / 30
+            return 1 / 25                         # moving the window is what costs most
         else:
             left = self.brain.plan.left
         return max(0.01, min(self.player.due, left, 1.0))

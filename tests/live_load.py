@@ -1,4 +1,4 @@
-"""Measures one activity of one pet for 10 seconds. usage: live_load.py sit|idle|walk|sleep [profile]"""
+"""Measures one activity of one pet for 10 seconds. usage: live_load.py sit|idle|walk|sleep|focus [profile]"""
 import cProfile
 import json
 import os
@@ -28,7 +28,10 @@ pet, prof, mark = app.out["tabby"].pet, cProfile.Profile(), [0.0, 0.0]
 
 
 def begin() -> None:
-    pet.brain.do(act, 60)
+    if act == "focus":
+        app.start_focus(25, "tabby")
+    else:
+        pet.brain.do(act, 60)
     app.out["tabby"].wake()
     mark[:] = [time.process_time(), time.perf_counter()]
     if deep:

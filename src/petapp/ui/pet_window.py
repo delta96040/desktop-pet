@@ -12,6 +12,7 @@ from petapp.engine.pet import Pet
 from petapp.pets.loader import PetFiles
 from petapp.platform import system
 from petapp.platform.base import Item
+from petapp.ui.match import draw_cup
 from petapp.ui.menus import show_menu
 
 MARGIN = 34        # room to swing and squash
@@ -21,7 +22,7 @@ CLICK_TIME, CLICK_MOVE = 0.35, 5
 
 class PetWindow(QWidget):
     def __init__(self, files: PetFiles, pet: Pet, send_home: Callable[[], None],
-                 level_changed: Callable[[str], None]) -> None:
+                 level_changed: Callable[[str], None], extra_items: Callable[[], list[Item]] = list) -> None:
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool
                          | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.NoDropShadowWindowHint
                          | Qt.WindowType.WindowDoesNotAcceptFocus)
@@ -34,6 +35,8 @@ class PetWindow(QWidget):
         self.sheet = QPixmap.fromImage(self.image)
         self.wide, self.tall = (v * files.points for v in files.cell)
         self.setFixedSize(math.ceil(self.wide) + 2 * MARGIN, math.ceil(self.tall) + 2 * MARGIN)
+        self.extra_items = extra_items                       # focus, at the top of its menu
+        self.moved: Callable[[], None] | None = None          # tells the sign to come along
         self.passing: bool | None = None
         self.press: tuple[float, QPointF, float, float] | None = None
         self.drawn: tuple | None = None
@@ -63,7 +66,9 @@ class PetWindow(QWidget):
         self.pet.tick(now - self.last, now)
         self.last = now
         self.place()
-        look = (self.pet.player.picture, self.pet.flip, self.pet.shape, round(self.pet.swing, 1))
+        if self.moved:
+            self.moved()
+        look = (self.pet.player.picture, self.pet.flip, self.pet.shape, round(self.pet.swing, 1), self.pet.mood)
         if look != self.drawn:
             self.drawn = look
             self.update()
@@ -85,6 +90,11 @@ class PetWindow(QWidget):
         if at != self.pos():
             self.move(at)
 
+    def head(self) -> float:
+        """Top of the pet on the screen."""
+        c = self.pet.player.clip
+        return self.pet.body.y - (c.ground - c.top) * self.files.points
+
     def picture_rect(self) -> QRect:
         w, h = self.files.cell
         n = self.pet.player.picture
@@ -97,6 +107,8 @@ class PetWindow(QWidget):
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         f = self.feet()
+        if self.pet.mood == "break" and self.pet.body.state == "ground":
+            draw_cup(p, f.x() + self.pet.body.half + 8, f.y() + 1)
         if self.pet.body.state == "held":           # swings from the scruff of its neck
             grip = QPointF(f.x(), MARGIN + self.tall * 0.3)
             p.translate(grip)
@@ -161,5 +173,5 @@ class PetWindow(QWidget):
                 self.wake()
             return Item(name, pick, ticked=self.pet.brain.level == name)
 
-        show_menu(self, [Item("How lively"), *map(level, LEVELS), Item(), Item("Send home", self.send_home)], e.globalPos())
+        show_menu(self, [*self.extra_items(), Item("How lively"), *map(level, LEVELS), Item(), Item("Send home", self.send_home)], e.globalPos())
         self.last = time.perf_counter()

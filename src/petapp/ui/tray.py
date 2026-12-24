@@ -1,10 +1,16 @@
 """The menu bar icon on Mac, or the taskbar icon on Windows."""
 import sys
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPixmap, QPolygonF
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
+
+from petapp.features.focus import Focus
+from petapp.features.nudges import KINDS
+
+if TYPE_CHECKING:
+    from petapp.app import App
 
 
 def cat_face() -> QPainterPath:
@@ -48,24 +54,36 @@ WHY_HIDDEN = {"full screen": "Hidden while an app fills the screen", "app": "Hid
 
 
 class Tray(QSystemTrayIcon):
-    def __init__(self, names: dict[str, str], hide_keys: str, toggle: Callable[[str], None], hide: Callable[[], None],
-                 quiet: Callable[[bool], None], quit_app: Callable[[], None]) -> None:
+    def __init__(self, names: dict[str, str], hide_keys: str, app: "App") -> None:
         super().__init__(tray_icon())
-        self.setToolTip("Desktop pets")
         self.names, self.hide_keys, self.menu = names, hide_keys, QMenu()
         self.why = self.menu.addAction("")
         self.why.setEnabled(False)
-        self.lines = {pet_id: self.menu.addAction("", lambda pet_id=pet_id: toggle(pet_id)) for pet_id in names}
+        self.lines = {pet_id: self.menu.addAction("", lambda pet_id=pet_id: app.toggle(pet_id)) for pet_id in names}
         self.full = self.menu.addAction("Send one home to bring out another")
         self.full.setEnabled(False)
         self.menu.addSeparator()
-        self.hide_line = self.menu.addAction("", hide)
+        self.focus_line = self.menu.addAction("", lambda: app.focus_items()[0].action())
+        self.menu.addAction("Focus timer", app.open_focus)
+        self.reminders = self.menu.addMenu("Reminders")
+        for kind, (name, _sign, _minutes) in KINDS.items():
+            line = self.reminders.addAction(name)
+            line.setCheckable(True)
+            line.setChecked(kind in app.desk.nudges.on)
+            line.triggered.connect(lambda on, kind=kind: app.switch_nudge(kind, on))
+        self.menu.addSeparator()
+        self.hide_line = self.menu.addAction("", app.hide_or_show)
         self.quiet_line = self.menu.addAction("Stay quiet while I work")
         self.quiet_line.setCheckable(True)
-        self.quiet_line.triggered.connect(quiet)
+        self.quiet_line.triggered.connect(app.switch_quiet)
         self.menu.addSeparator()
-        self.menu.addAction("Quit", quit_app)
+        self.menu.addAction("Quit", app.quit)
+        self.menu.aboutToShow.connect(lambda: self.show_focus(app.desk.focus))
         self.setContextMenu(self.menu)
+
+    def show_focus(self, focus: Focus) -> None:
+        self.focus_line.setText("Stop focus" if focus.running else f"Start {focus.minutes} min focus")
+        self.setToolTip("Desktop pets")
 
     def show_state(self, out: set[str], full: bool, hidden: str, quiet: bool) -> None:
         self.why.setText(WHY_HIDDEN.get(hidden, ""))

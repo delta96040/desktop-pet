@@ -19,6 +19,7 @@ class System(Protocol):
     HIDE_KEYS: str                                                  # how the hide shortcut is written
 
     def start(self) -> None: ...                                    # run without a Dock or taskbar icon
+    def come_forward(self) -> None: ...                             # when the user opened one of our windows
     def float_on_top(self, handle: int) -> None: ...                # above other windows, on every desktop
     def pass_clicks(self, handle: int, on: bool) -> None: ...       # let the mouse through, or not
     def reduce_motion(self) -> bool: ...

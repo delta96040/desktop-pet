@@ -27,6 +27,7 @@ jobs:
           if ($p.HasExited) { throw "It closed by itself with code $($p.ExitCode)" }
           "Processor: {0:N1}% of one core, memory {1:N0} MB" -f (100 * $p.CPU / 12), ($p.WorkingSet64 / 1MB)
           Stop-Process $p
+      - run: uv run --no-sync python tests/live_command.py dist/DesktopPet/DesktopPet.exe dist/DesktopPet/pet.exe
       - uses: actions/upload-artifact@v4
         with:
           name: DesktopPet-Windows

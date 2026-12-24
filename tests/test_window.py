@@ -18,7 +18,7 @@ def app(monkeypatch, tmp_path):
     qt = QApplication.instance() or QApplication([])
     qt.setQuitOnLastWindowClosed(False)
     monkeypatch.setenv("PETAPP_DATA", str(tmp_path))
-    for name in ("start", "float_on_top", "pass_clicks"):
+    for name in ("start", "come_forward", "float_on_top", "pass_clicks"):
         monkeypatch.setattr(system, name, lambda *a: None)
     monkeypatch.setattr(system, "reduce_motion", lambda: False)
     monkeypatch.setattr(system, "windows", lambda: list(DESKTOP))
@@ -35,6 +35,8 @@ def app(monkeypatch, tmp_path):
     yield a
     for pet_id in list(a.out):
         a.send_home(pet_id)
+    a.link.close()
+    a.desk.hide()
 
 
 class Easy(app_module.App):
@@ -98,9 +100,9 @@ def test_menu_changes_level_and_sends_home(app, monkeypatch):
     from PySide6.QtGui import QContextMenuEvent
     ask = lambda: app.window.contextMenuEvent(QContextMenuEvent(QContextMenuEvent.Reason.Mouse, middle(app), QPoint(5, 5)))
     ask()
-    assert [i.text for i in shown[0]] == ["How lively", "Still", "Calm", "Playful", "", "Send home"]
+    assert [i.text for i in shown[0]] == ["Start 25 min focus", "How lively", "Still", "Calm", "Playful", "", "Send home"]
     assert [i.text for i in shown[0] if i.ticked] == ["Calm"]
-    shown[0][3].action()
+    shown[0][4].action()
     ask()
     assert [i.text for i in shown[1] if i.ticked] == ["Playful"]
     assert store.load(app.file)["pets"]["tabby"]["level"] == "Playful"

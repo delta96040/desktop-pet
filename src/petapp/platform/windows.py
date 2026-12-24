@@ -31,6 +31,10 @@ def start() -> None:
     """Tool windows have no taskbar button, so there is nothing to do."""
 
 
+def come_forward() -> None:
+    """Qt has already brought the window forward."""
+
+
 def float_on_top(handle: int) -> None:
     user32.SetWindowLongPtrW(handle, EXSTYLE, user32.GetWindowLongPtrW(handle, EXSTYLE) | NOACTIVATE | TOOL)
 

@@ -36,6 +36,9 @@ CLIPS = {
 }
 BLINK_MS = 130
 
+# Large stills for the app's own windows, in this order: (pose, turn, time, eyes shut)
+BIG, BIG_SIZE = {"idle": (0, FRONT, 0.6, 0), "sit": (4, FRONT, 0.6, 0), "happy": (2, FRONT, 0.35, 1), "sleep": (3, FRONT, 0.6, 1)}, 600
+
 
 def frames() -> list[tuple[str, int, float, float, int]]:
     """Every picture to draw: (clip, pose, turn, time, eyes shut)."""
@@ -123,6 +126,19 @@ def bake(pet: int) -> None:
     print(f"{name}: {len(cells)} pictures, cell {w}x{h}, {kb} KB on disk, {w * h * 4 * len(cells) / 1e6:.0f} MB when loaded")
 
 
+def bake_big(pet: int) -> None:
+    grid = render([(pet, *b) for b in BIG.values()], BIG_SIZE, len(BIG))
+    cells = [grid.crop((i * BIG_SIZE, 0, (i + 1) * BIG_SIZE, BIG_SIZE)) for i in range(len(BIG))]
+    boxes = [c.getchannel("A").point(lambda a: 255 * (a > 8)).getbbox() for c in cells]
+    x0, y0, x1, y1 = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+    strip = Image.new("RGBA", ((x1 - x0) * len(BIG), y1 - y0))
+    for i, c in enumerate(cells):
+        strip.paste(c.crop((x0, y0, x1, y1)), (i * (x1 - x0), 0))
+    out = PETS / names()[pet].lower().replace(" ", "-") / "big.webp"
+    strip.save(out, quality=88, alpha_quality=95, method=6)
+    print(f"  large pictures: {strip.width}x{strip.height}, {out.stat().st_size // 1024} KB")
+
+
 def look(pets: list[int], out: Path) -> None:
     picks = [(0, FRONT, 0.0, 0)] + [(p, y, s * k, int(sh is None)) for p, y, _n, s, sh in list(CLIPS.values())[1:] for k in (0.2, 0.7)]
     jobs = [(pet, *p) for pet in pets for p in picks]
@@ -136,9 +152,12 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("pets", type=int, nargs="+")
     a.add_argument("--look", type=Path)
+    a.add_argument("--big", action="store_true", help="only the large pictures")
     o = a.parse_args()
     if o.look:
         look(o.pets, o.look)
     else:
         for n in o.pets:
-            bake(n)
+            if not o.big:
+                bake(n)
+            bake_big(n)

@@ -19,6 +19,10 @@ def start() -> None:
     AppKit.NSApp.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
 
 
+def come_forward() -> None:
+    AppKit.NSApp.activateIgnoringOtherApps_(True)
+
+
 def _window(handle: int):
     return objc.objc_object(c_void_p=ctypes.c_void_p(handle)).window()
 
