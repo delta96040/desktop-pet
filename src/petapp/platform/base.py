@@ -13,6 +13,7 @@ class Item:
     text: str = ""
     action: Callable[[], None] | None = None
     ticked: bool = False
+    more: "tuple[Item, ...]" = ()       # lines that open beside this one
 
 
 @dataclass(frozen=True)

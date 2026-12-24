@@ -2,6 +2,7 @@
 import math
 import time
 from collections.abc import Callable
+from weakref import WeakValueDictionary
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QCursor, QImage, QPainter, QPixmap
@@ -10,7 +11,7 @@ from PySide6.QtWidgets import QWidget
 from petapp import paths
 from petapp.engine.body import SOFT
 from petapp.engine.brain import LEVELS
-from petapp.engine.pet import Pet
+from petapp.engine.pet import ASKS, Pet
 from petapp.pets.loader import PetFiles
 from petapp.platform import system
 from petapp.platform.base import Item
@@ -20,6 +21,23 @@ from petapp.ui.menus import show_menu
 MARGIN = 34        # room to swing and squash
 OVERLAP = 1.0      # feet cover the edge slightly, so there is never a gap
 CLICK_TIME, CLICK_MOVE = 0.35, 5
+RESTFUL = ("Sit", "Sleep")      # all it can be asked with Reduce Motion on
+
+
+class Sheet:
+    """The pictures of one pet, shared by all its copies."""
+    open: "WeakValueDictionary[tuple, Sheet]" = WeakValueDictionary()
+
+    def __init__(self, file) -> None:
+        self.image = QImage(str(file)).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+        self.pixmap = QPixmap.fromImage(self.image)
+
+    @classmethod
+    def of(cls, file) -> "Sheet":
+        key = (str(file), file.stat().st_mtime_ns)
+        found = cls.open.get(key) or cls(file)
+        cls.open[key] = found
+        return found
 
 
 class PetWindow(QWidget):
@@ -49,8 +67,8 @@ class PetWindow(QWidget):
         self.mouse = QTimer(self, interval=50, timeout=self.check_pointer)
 
     def load(self) -> None:
-        self.image = QImage(str(self.files.sheet)).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
-        self.sheet = QPixmap.fromImage(self.image)
+        self.pictures = Sheet.of(self.files.sheet)
+        self.image, self.sheet = self.pictures.image, self.pictures.pixmap
 
     def dress(self, files: PetFiles) -> None:
         """The same pet in another look, carrying on with what it was doing."""
@@ -107,7 +125,7 @@ class PetWindow(QWidget):
         self.place()
         if self.moved:
             self.moved()
-        look = (self.pet.player.picture, self.pet.flip, self.pet.shape, round(self.pet.swing, 1), self.pet.mood)
+        look = (self.pet.player.picture, self.pet.flip, self.pet.shape, round(self.pet.swing, 1), self.pet.mood, round(self.pet.lift, 1))
         if look != self.drawn:
             self.drawn = look
             self.update()
@@ -148,6 +166,7 @@ class PetWindow(QWidget):
         f = self.feet()
         if self.pet.mood == "break" and self.pet.body.state == "ground":
             draw_cup(p, f.x() + self.pet.body.half + 8, f.y() + 1)
+        p.translate(0, -self.pet.lift)
         if self.pet.body.state == "held":           # swings from the scruff of its neck
             grip = QPointF(f.x(), MARGIN + self.tall * 0.3)
             p.translate(grip)
@@ -214,6 +233,10 @@ class PetWindow(QWidget):
                 self.wake()
             return Item(name, pick, ticked=self.pet.brain.level == name)
 
-        show_menu(self, [*self.extra_items(), Item("How lively"), *map(level, LEVELS), Item(),
+        def ask(name: str) -> Item:
+            return Item(name, lambda: (self.pet.ask(name), self.wake()))
+
+        asks = tuple(ask(n) for n in ASKS if n in RESTFUL or not self.pet.calm_motion)
+        show_menu(self, [*self.extra_items(), Item("Ask it to", more=asks), Item("How lively"), *map(level, LEVELS), Item(),
                          *self.own_items(), Item("Send home", self.send_home)], e.globalPos())
         self.last = time.perf_counter()

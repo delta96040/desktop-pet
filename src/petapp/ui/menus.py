@@ -10,8 +10,18 @@ def show_menu(parent: QWidget, items: list[Item], at: QPoint) -> None:
     if system.popup(items, at.x(), at.y()):
         return
     menu = QMenu(parent)
+    fill(menu, items)
+    picked = menu.exec(at)
+    menu.deleteLater()
+    if picked and picked.data():
+        picked.data().action()
+
+
+def fill(menu: QMenu, items) -> None:
     for item in items:
-        if not item.text:
+        if item.more:
+            fill(menu.addMenu(item.text), item.more)
+        elif not item.text:
             menu.addSeparator()
         elif item.action is None:
             menu.addSection(item.text)
@@ -20,7 +30,3 @@ def show_menu(parent: QWidget, items: list[Item], at: QPoint) -> None:
             line.setCheckable(item.ticked)
             line.setChecked(item.ticked)
             line.setData(item)
-    picked = menu.exec(at)
-    menu.deleteLater()
-    if picked and picked.data():
-        picked.data().action()

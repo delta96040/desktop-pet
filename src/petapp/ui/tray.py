@@ -65,6 +65,7 @@ class Tray(QSystemTrayIcon):
         self.menu.addSeparator()
         self.focus_line = self.menu.addAction("", lambda: app.focus_items()[0].action())
         self.menu.addAction("Focus timer", app.open_focus)
+        self.menu.addAction("Alarms", app.open_alarms)
         self.reminders = self.menu.addMenu("Reminders")
         for kind, (name, _sign, _minutes) in KINDS.items():
             line = self.reminders.addAction(name)

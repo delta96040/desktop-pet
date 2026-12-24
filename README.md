@@ -4,7 +4,8 @@ Desktop pets for Mac and Windows. They walk along your windows, climb the sides 
 
 - 30 pets to start with, none of them locked.
 - Bring your own: Shimeji packs, GIF, APNG, WebP, sprite sheets, or a single picture.
-- A focus timer, gentle reminders, and a `pet` command that tells you when a long job is done.
+- Duplicate any pet, ask it to walk, climb, dance, sit or sleep, and let pets jump as you type.
+- A focus timer, alarms, gentle reminders as often as you like, and a `pet` command that tells you when a long job is done.
 - Free, open source, no account, no tracking.
 
 **[How to install](docs/INSTALL.md)** · [Share a pet](community/README.md)

@@ -93,7 +93,7 @@ class WelcomeWindow(QWidget):
             return
         self.chosen = pet_id
         self.boxes[pet_id].set_out(True)
-        if pet_id not in self.app.out:
+        if not self.app.same(pet_id):
             self.app.toggle(pet_id)
         self.next.start(0 if system.reduce_motion() else 650)
 

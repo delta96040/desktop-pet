@@ -13,6 +13,8 @@ from PySide6.QtCore import QBuffer, Qt
 from PySide6.QtWidgets import QApplication
 
 from petapp.app import App
+from petapp.features.alarms import Alarm
+from petapp.ui.alarms_window import AlarmsWindow
 from petapp.ui.box import still
 from petapp.engine.nature import Nature
 from petapp.ui.community_window import CommunityWindow
@@ -59,6 +61,10 @@ for scheme, n in ((Qt.ColorScheme.Light, "light"), (Qt.ColorScheme.Dark, "dark")
     snap(AppsDialog(app, w), f"apps-{n}")
     snap(CreditsDialog(app.library), f"credits-{n}")
     snap(MoreWindow(), f"more-{n}")
+    app.desk.alarms.list = []
+    snap(AlarmsWindow(app), f"noalarms-{n}")
+    app.desk.alarms.list = [Alarm("07:30", "Wake up", "weekdays"), Alarm("13:00", "Lunch with the team downstairs", "daily", False), Alarm("18:45", "", "once")]
+    snap(AlarmsWindow(app), f"alarms-{n}")
     w = WelcomeWindow(app)
     snap(w, f"welcome-{n}")
     w.chosen = "bolt"

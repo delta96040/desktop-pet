@@ -11,6 +11,8 @@ from petapp.engine.travel import Travel
 from petapp.engine.world import World
 
 SQUASH = 0.22  # seconds
+LEAP = 0.3     # one jump on the spot
+ASKS = {"Walk": ("walk", 8), "Climb": ("climb", 15), "Dance": ("dance", 6), "Sit": ("sit", 30), "Sleep": ("sleep", 60)}
 MOODS = {"typing": "tap", "listening": "idle", "settled": "sit", "away": "sleep",
          "focus": "sit", "break": "idle"}         # what it does when something other than its own mind decides
 
@@ -29,6 +31,8 @@ class Pet(Travel):
         self.squash, self.weight = 0.0, 0.0       # landing: seconds left, and how hard
         self.thrown = False                       # in the air because a person let go of it
         self.mood, self.pleased = "", 0.0         # pleased: seconds of cheering left
+        self.order: tuple[str, float] | None = None            # what someone just asked for, and for how long
+        self.asked = self.dancing = self.leap = 0.0            # seconds left of each
         self.player.play("fall")
 
     # what people do to it
@@ -55,13 +59,29 @@ class Pet(Travel):
         if self.body.state == "ground":
             self.cheer(2.1)
 
+    def ask(self, name: str) -> None:
+        """Picked from its menu. It comes down first if it's up somewhere, and nothing else gets in the way."""
+        self.order, self.pleased, self.dancing = ASKS[name], 0.0, 0.0
+        if self.body.state in ("wall", "hang", "hop"):
+            self.let_go()
+
+    def jump(self) -> None:
+        if self.body.state == "ground" and self.leap <= 0 and not self.calm_motion:
+            self.leap = LEAP
+
+    @property
+    def lift(self) -> float:
+        """How far off the ground a jump has it."""
+        up = self.leap > 0 and self.body.state == "ground"
+        return math.sin(math.pi * self.leap / LEAP) * min(26.0, self.tall * 0.2) if up else 0.0
+
     def cheer(self, secs: float) -> None:
         self.pleased = secs
 
     def set_mood(self, mood: str) -> None:
         if mood != self.mood:
             self.mood = mood
-            if not mood:
+            if not mood and self.asked <= 0:
                 self.brain.do("idle", 1.5)
 
     def set_nature(self, nature: Nature) -> None:
@@ -91,7 +111,8 @@ class Pet(Travel):
     # time passing
     def tick(self, dt: float, now: float) -> None:
         dt = min(dt, 0.1) if self.busy else dt    # after a hiccup, never leap through the floor
-        self.squash = max(0.0, self.squash - dt)
+        self.squash, self.leap = max(0.0, self.squash - dt), max(0.0, self.leap - dt)
+        self.asked = max(0.0, self.asked - dt)
         state = self.body.state
         if state == "air":
             for _ in range(max(1, math.ceil(dt / 0.02))):
@@ -128,11 +149,23 @@ class Pet(Travel):
             self.swing += self.spin * dt / 4
 
     def live(self, dt: float) -> None:
+        if self.order:
+            (act, secs), self.order = self.order, None
+            self.asked, self.brain.next = secs, []
+            self.dancing = secs if act == "dance" else 0.0
+            self.brain.do("happy" if act == "dance" else act, secs)
+        if self.dancing > 0:
+            self.dancing -= dt
+            self.player.play("happy")
+            if self.leap <= 0:
+                self.flip = not self.flip
+                self.jump()
+            return
         if self.pleased > 0:
             self.pleased -= dt
             self.player.play("happy")
             return
-        if self.mood:
+        if self.mood and self.asked <= 0:
             self.player.play(MOODS[self.mood])
             return
         self.brain.advance(dt)
@@ -150,11 +183,11 @@ class Pet(Travel):
     def wait(self) -> float:
         """Seconds until it needs attention again. Long waits are what keep it light."""
         state = self.body.state
-        if state in ("air", "held", "hop") or self.squash > 0:
+        if state in ("air", "held", "hop") or self.squash > 0 or self.leap > 0 or self.order:
             return 1 / 60
         if state == "hang":
             left = self.left
-        elif state == "ground" and (self.pleased > 0 or self.mood):
+        elif state == "ground" and (self.pleased > 0 or self.mood and self.asked <= 0):
             left = self.pleased if self.pleased > 0 else 1.0
         elif state == "wall" or self.brain.plan.act in ("walk", "climb"):
             return 1 / 25                         # moving the window is what costs most

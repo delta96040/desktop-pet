@@ -103,13 +103,16 @@ The boxes and pets carry all the colour. Windows around them stay plain, so the 
 - **Where you put it down matters:** let go beside a side of the screen or a window and it holds on and climbs. Let go at the top and it hangs. Throw it at a side and it catches on. Let go anywhere else and it drops, then soon goes climbing by itself.
 - **Two looks for our own pets** (agreed 24 December 2026): **Drawn**, flat colour with an ink outline, is what everyone starts with. **Toy**, soft and shiny, is a choice in Settings under "Your pets". Same pets, same moves. Pets that people add stay as their artist made them. Samples: `design/previews/looks.gif`.
 - **Size:** one slider for every pet in Settings, from half to double. Each pet's own Size slider counts on top.
+- **Copies:** "Duplicate" in a pet's menu makes another one hop out beside it, up to 20 pets. Copies share its settings and don't use up "Different pets out at once". "Keep only this one" sends the rest home, and so does clicking the box. Pets copying themselves is off at first, and stops at 8.
+- **Ask it to** walk, climb, dance, sit or sleep, from its menu. It does so even at Still, or while you type.
+- **Jump when I press a key:** off at first. One at a time, or all together. Only the number of key presses is known, never which.
 - **Mac widgets** on the desktop are walked on and climbed like windows. Rows of them make one path.
 - **Reduce Motion on:** boxes open at once, the flame holds still, and pets stand and sit with no hops or bounces.
 
 ## Good behaviour
 
 - Never takes keyboard focus, and clicks outside the visible pet always pass through.
-- Sound and reminders start switched off.
+- Sound and reminders start switched off. An alarm is the exception: you set it, so it gets through full-screen apps and the hide shortcut, brings a pet out if none is, and sounds for a minute unless you turn "Play a sound" off.
 - Everything works from the keyboard, with a visible focus ring and names for screen readers.
 - **Mac:** menu bar commands, ⌘, for Settings, ⌘W, ⌘Q. **Windows:** title on the left, Ctrl shortcuts, "Start with Windows".
 - Hide every pet: ⌥⌘P on Mac, Ctrl+Alt+P on Windows. The user can change it.

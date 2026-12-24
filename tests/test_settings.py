@@ -103,7 +103,7 @@ def test_a_pet_speaks_for_itself(app):
 
 def test_change_pet_takes_the_same_place(app):
     app.pet.body.x, app.max_out = 400, 1
-    app.own_items("tabby")[0].action()
+    next(i for i in app.own_items("tabby") if i.text == "Change pet").action()
     assert "takes Tabby's place" in app.pets_window.word.text()
     app.box("frog").click()
     assert list(app.out) == ["frog"] and app.out["frog"].pet.body.x == pytest.approx(400) and not app.swapping

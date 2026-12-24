@@ -5,7 +5,7 @@ About 10 minutes. Write down any number that doesn't do what it says.
 **Get it**
 1. On the PC, sign in to GitHub in the browser and open the link to the build.
 2. At the bottom, under Artifacts, click **AnyPets-Windows**. A zip file downloads.
-3. Double-click the zip, then double-click **AnyPets-0.1.0-Setup** inside it.
+3. Double-click the zip, then double-click **AnyPets-0.2.0-Setup** inside it.
 4. Windows may say it protected your PC, because the app isn't signed. If you're happy to go on, click **More info**, then **Run anyway**. Click Install, then Finish.
 
 **First launch**
@@ -18,7 +18,7 @@ About 10 minutes. Write down any number that doesn't do what it says.
 7. Drag it and let go. It falls and lands. Let go while moving, and it flies.
 8. Drop it on top of a window, then move that window. The pet rides along.
 9. Click the desktop right beside the pet. The click goes through to the desktop.
-10. Right-click it. The menu opens. Try "settings", and move Size and Energy.
+10. Right-click it. The menu opens. Try "settings", and move Size and Energy. Then try "Duplicate", and "Ask it to", Dance.
 
 **Staying out of the way**
 

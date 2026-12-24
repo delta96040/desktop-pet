@@ -110,9 +110,9 @@ def test_menu_changes_level_and_sends_home(app, monkeypatch):
     from PySide6.QtGui import QContextMenuEvent
     ask = lambda: app.window.contextMenuEvent(QContextMenuEvent(QContextMenuEvent.Reason.Mouse, middle(app), QPoint(5, 5)))
     ask()
-    assert [i.text for i in shown[0]] == ["Start 25 min focus", "How lively", "Still", "Calm", "Playful", "", "Change pet", "Tabby's settings", "Send home"]
+    assert [i.text for i in shown[0]] == ["Start 25 min focus", "Ask it to", "How lively", "Still", "Calm", "Playful", "", "Duplicate", "Change pet", "Tabby's settings", "Send home"]
     assert [i.text for i in shown[0] if i.ticked] == ["Calm"]
-    shown[0][4].action()
+    shown[0][5].action()
     ask()
     assert [i.text for i in shown[1] if i.ticked] == ["Playful"]
     assert store.load(app.file)["pets"]["tabby"]["level"] == "Playful"

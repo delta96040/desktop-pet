@@ -243,12 +243,16 @@ class _Chosen(AppKit.NSObject):
         self.picked = self.items[sender.tag()]
 
 
-def popup(items: list[Item], x: float, y: float) -> bool:
+def _menu(items, chosen, every: list[Item]) -> AppKit.NSMenu:
     menu = AppKit.NSMenu.alloc().init()
     menu.setAutoenablesItems_(False)
-    chosen = _Chosen.alloc().initWithItems_(items)
-    for i, item in enumerate(items):
-        if not item.text:
+    for item in items:
+        i = every.index(item)
+        if item.more:
+            line = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(item.text, None, "")
+            line.setSubmenu_(_menu(item.more, chosen, every))
+            menu.addItem_(line)
+        elif not item.text:
             menu.addItem_(AppKit.NSMenuItem.separatorItem())
         elif item.action is None:
             menu.addItem_(AppKit.NSMenuItem.sectionHeaderWithTitle_(item.text))
@@ -258,6 +262,13 @@ def popup(items: list[Item], x: float, y: float) -> bool:
             line.setTag_(i)
             line.setState_(int(item.ticked))
             menu.addItem_(line)
+    return menu
+
+
+def popup(items: list[Item], x: float, y: float) -> bool:
+    every = [i for item in items for i in (item, *item.more)]
+    chosen = _Chosen.alloc().initWithItems_(every)
+    menu = _menu(items, chosen, every)
     tall = AppKit.NSScreen.screens()[0].frame().size.height   # Cocoa counts from the bottom
     menu.popUpMenuPositioningItem_atLocation_inView_(None, (x, tall - y), None)
     if chosen.picked:

@@ -1,9 +1,12 @@
 """Focus sessions, reminders and messages, shown one at a time by a pet."""
 import time
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
+
+from PySide6.QtCore import QLocale, QTime
 
 from petapp.engine.quiet import Signals, Verdict
+from petapp.features.alarms import Alarms
 from petapp.features.chatter import Chatter
 from petapp.features.focus import BREAK, Focus, clock
 from petapp.features.messages import Inbox, Message, result, tidy
@@ -13,16 +16,20 @@ from petapp.ui.sign import Show, Sign
 
 LOOKING = 30.0         # touched something this recently, so probably at the screen
 PAUSE = 2.0            # a natural pause: hands still for this long
+RINGS, RING_EVERY = 12, 5.0    # how often an alarm sounds, and the seconds between
 HERE = 60.0            # touched within this many seconds, so remarks are worth making
 
 
 class Desk:
     def __init__(self, saved_focus: object, saved_nudges: object, pets: Callable[[], dict[str, PetWindow]],
                  changed: Callable[[], None], open_focus: Callable[[], None],
-                 remarks: Callable[[], dict[str, tuple[float, tuple[str, ...]]]] = dict) -> None:
+                 remarks: Callable[[], dict[str, tuple[float, tuple[str, ...]]]] = dict,
+                 saved_alarms: object = None, ring: Callable[[], None] = lambda: None) -> None:
         self.focus, self.nudges, self.inbox = Focus(saved_focus), Nudges(saved_nudges), Inbox()
         self.pets, self.changed, self.open_focus = pets, changed, open_focus
         self.remarks, self.chatter = remarks, Chatter()
+        self.alarms, self.ring = Alarms(saved_alarms), ring
+        self.rung, self.ring_at = 0, 0.0
         self.sign = Sign(self.clicked)
         self.now_showing: Message | None = None
         self.age, self.break_until, self.flicker = 0.0, 0.0, False
@@ -49,6 +56,11 @@ class Desk:
         """You asked for the timer, so its end is shown even over a full-screen app."""
         waiting = [self.now_showing, *self.inbox.waiting]
         return any(m and m.kind == "break" for m in waiting)
+
+    @property
+    def ringing(self) -> bool:
+        """An alarm is up or about to be. It gets through everything, because you set it."""
+        return any(m and m.kind == "alarm" for m in (self.now_showing, *self.inbox.waiting))
 
     # focus
     def start_focus(self, minutes: int, pet_id: str = "") -> None:
@@ -79,9 +91,16 @@ class Desk:
                 self.break_until = now + BREAK
                 self.inbox.waiting.insert(0, Message("break", "Break time. Five minutes.", secs=60))
             self.changed()
+        for a in self.alarms.ringing(datetime.fromtimestamp(now)):
+            at = QLocale().toString(QTime.fromString(a.at, "HH:mm"), QLocale.FormatType.ShortFormat)
+            self.inbox.waiting.insert(0, Message("alarm", tidy(f"{at}  {a.text}") if a.text else f"It's {at}", button="Snooze", secs=300, about=a))
+            self.changed()
         self.nudges.tick(dt, seen.idle)
         if verdict.hidden or self.speaker() is None:
             self.hide()
+            return
+        if self.ringing:
+            self.sound_alarm(dt, seen, now)
             return
         if self.focus.running:
             self.flicker = not self.flicker and not self.speaker().pet.calm_motion
@@ -99,6 +118,23 @@ class Desk:
                 self.speaker().wake()
         if m := self.now_showing:
             self.put_up(Show(m.text, m.mark, m.button))
+
+    def sound_alarm(self, dt: float, seen: Signals, now: float) -> None:
+        if not (self.now_showing and self.now_showing.kind == "alarm"):
+            self.close(seen=True)
+            first = next(m for m in self.inbox.waiting if m.kind == "alarm")
+            self.inbox.waiting.remove(first)
+            self.now_showing, self.age, self.rung, self.ring_at = first, 0.0, 0, 0.0
+            self.speaker().pet.cheer(4.2)
+            self.speaker().wake()
+        self.age += dt if seen.idle < LOOKING else 0.0
+        if self.age >= self.now_showing.secs:
+            self.close(seen=False)
+            return
+        if self.alarms.sound and self.rung < RINGS and not 0 <= now - self.ring_at < RING_EVERY:
+            self.rung, self.ring_at = self.rung + 1, now
+            self.ring()
+        self.put_up(Show(self.now_showing.text, button=self.now_showing.button))
 
     def nudge(self, seen: Signals, verdict: Verdict, now: float) -> Message | None:
         if verdict.mood or seen.idle < PAUSE or now < self.break_until:
@@ -142,6 +178,12 @@ class Desk:
         self.hide()
 
     def clicked(self, button: bool) -> None:
+        showing = self.now_showing
+        if showing and showing.kind == "alarm":
+            if button:
+                self.alarms.snooze(showing.about, datetime.fromtimestamp(time.time()))
+            self.close(seen=True)
+            return
         if self.focus.running:
             self.open_focus()
             return

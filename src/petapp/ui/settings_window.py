@@ -7,7 +7,7 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QComboBox, QDialog, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from petapp.engine.nature import lean
-from petapp.features.nudges import KINDS
+from petapp.features.nudges import EVERY, KINDS
 from petapp.platform import system
 from petapp.platform.base import Keys
 from petapp.ui import theme
@@ -19,7 +19,8 @@ if TYPE_CHECKING:
 
 QUIET = "Sits still while you type, and leaves when something fills the screen."
 LIVELY = "Lively everywhere, all the time. The hide shortcut still works."
-CHOICES = (1, 2, 3, 5)
+CHOICES = (1, 2, 3, 5, 10)
+JUMPS = (("Off", "off"), ("One at a time", "one"), ("All together", "all"))
 
 
 class SettingsWindow(TwoSides):
@@ -51,15 +52,29 @@ class SettingsWindow(TwoSides):
         line, self.size_by = slider_row("Size of every pet", "Small", "Large", self.sized, bold=False)
         self.column.addWidget(line)
         self.most = QComboBox(font=theme.font(14))
-        self.most.setAccessibleName("Pets out at once")
+        self.most.setAccessibleName("Different pets out at once")
         self.most.activated.connect(lambda _: app.set_max_out(int(self.most.currentText())))
-        self.column.addWidget(row("Pets out at once", self.most))
+        self.column.addWidget(row("Different pets out at once", self.most))
+        self.jumps = QComboBox(font=theme.font(14))
+        self.jumps.setAccessibleName("Jump when I press a key")
+        for name, how in JUMPS:
+            self.jumps.addItem(name, how)
+        self.jumps.activated.connect(lambda _: app.set_jumps(self.jumps.currentData()))
+        self.column.addWidget(row("Jump when I press a key", self.jumps))
+        self.multiply = Switch("Pets copy themselves", changed=app.set_multiply)
+        self.column.addWidget(row("Pets copy themselves", self.multiply))
 
-        self.heading("Reminders", "Two an hour at most, and never while you type.")
-        self.nudges = {}
+        self.heading("Reminders", "They wait until you pause. Ignore two in a row and they stop for the day.")
+        self.nudges, self.every = {}, {}
         for kind, (name, _sign, _minutes) in KINDS.items():
             self.nudges[kind] = Switch(name, changed=lambda on, kind=kind: app.switch_nudge(kind, on))
-            self.column.addWidget(row(name, self.nudges[kind]))
+            often = self.every[kind] = QComboBox(font=theme.font(14))
+            often.setAccessibleName(f"{name}: how often")
+            for n in EVERY:
+                often.addItem(f"Every {n} min", n)
+            often.activated.connect(lambda _, kind=kind, often=often: app.set_every(kind, often.currentData()))
+            self.column.addWidget(row(name, often, self.nudges[kind]))
+        self.column.addWidget(row("Alarms", self.button("Edit", app.open_alarms, "Set alarms")))
 
         self.heading("Everyday")
         self.keys = KeysButton(app)
@@ -92,9 +107,12 @@ class SettingsWindow(TwoSides):
         self.apps.word.setText(f"Stay hidden in {', '.join(names[:3])}{more}" if names else "Stay hidden in chosen apps")
         for kind, s in self.nudges.items():
             s.setChecked(kind in app.desk.nudges.on)
+            self.every[kind].setCurrentIndex(EVERY.index(app.desk.nudges.every[kind]))
         self.keys.rest()
         self.look.setCurrentIndex(self.look.findData(app.library.style))
         self.size_by.setValue(app.size)
+        self.jumps.setCurrentIndex(self.jumps.findData(app.jumps))
+        self.multiply.setChecked(app.multiply)
         counts = sorted({*CHOICES, app.max_out})
         self.most.clear()
         self.most.addItems([str(n) for n in counts])
@@ -103,7 +121,7 @@ class SettingsWindow(TwoSides):
         self.login.setEnabled(login is not None)
         self.login.setChecked(bool(login))
         entries = app.library.entries
-        self.stage.show_pet((entries.get(next(iter(app.out), "")) or entries["shiba"]).pet)
+        self.stage.show_pet((entries.get(next(iter(app.out), "").partition("#")[0]) or entries["shiba"]).pet)
         self.stage.act("sleep" if rules.on else "happy", lean(app.size, 2.0))
         self.word.setText(QUIET if rules.on else LIVELY)
 

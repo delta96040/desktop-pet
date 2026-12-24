@@ -139,7 +139,7 @@ class PetsWindow(QWidget):
             b.clicked.connect(lambda _=False, i=e.id: self.press(i))
             b.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             b.customContextMenuRequested.connect(lambda at, i=e.id, b=b: self.menu(i, b.mapToGlobal(at)))
-            b.is_out = e.id in self.app.out
+            b.is_out = bool(self.app.same(e.id))
             b.open_by = float(b.is_out)
             b.describe()
             self.boxes[e.id] = b
@@ -158,7 +158,7 @@ class PetsWindow(QWidget):
     def show_out(self) -> None:
         """A pet came out or went home."""
         for pet_id, b in self.boxes.items():
-            b.set_out(pet_id in self.app.out)
+            b.set_out(bool(self.app.same(pet_id)))
         if self.kind == "Out now":
             self.show_boxes()
 
@@ -167,7 +167,7 @@ class PetsWindow(QWidget):
         self.show_boxes()
 
     def matches(self, e: Entry) -> bool:
-        if self.kind == "Out now" and e.id not in self.app.out or self.kind in labels.KINDS and e.kind != self.kind:
+        if self.kind == "Out now" and not self.app.same(e.id) or self.kind in labels.KINDS and e.kind != self.kind:
             return False
         return self.find.text().strip().casefold() in e.name.casefold()
 
@@ -228,7 +228,7 @@ class PetsWindow(QWidget):
                              "There is no spare copy to repair it from. Add it again from the original file.",
                              ([("Repair", lambda: self.repair(pet_id))] if can else [("Choose a file", lambda: self.add(None))])
                              + [("Not now", self.show_all)], ghost=True)
-        elif pet_id not in self.app.out and self.app.swapping not in self.app.out and len(self.app.out) >= self.app.max_out:
+        elif not self.app.same(pet_id) and self.app.swapping not in self.app.out and self.app.full:
             n = self.app.max_out
             self.say(f"{'Three pets are' if n == 3 else 'One pet is' if n == 1 else f'{n} pets are'} out, "
                      "which is the most at one time. Send one home first.")
@@ -252,7 +252,9 @@ class PetsWindow(QWidget):
     def menu(self, pet_id: str, at: QPoint) -> None:
         e, items = self.app.library.entries[pet_id], []
         if e.pet:
-            items = [Item("Send home" if pet_id in self.app.out else "Bring out", lambda: self.press(pet_id))]
+            items = [Item("Send home" if self.app.same(pet_id) else "Bring out", lambda: self.press(pet_id))]
+            if here := self.app.same(pet_id):
+                items.append(Item("Duplicate", lambda: self.app.duplicate(here[0])))
             if e.pet.owner != "other":
                 items.append(Item("Save as a file to share", lambda: self.share(pet_id)))
             items.append(Item(f"{e.name}'s settings", lambda: self.app.open_nature(pet_id)))
@@ -294,7 +296,8 @@ class PetsWindow(QWidget):
 
     def throw_away(self, pet_id: str) -> None:
         name = self.app.library.entries[pet_id].name
-        self.app.send_home(pet_id)
+        for i in self.app.same(pet_id):
+            self.app.send_home(i)
         if self.app.library.remove(pet_id, lambda p: QFile.moveToTrash(str(p))):
             self.app.forget(pet_id)
             self.say(f"{name} is in the Trash.")
