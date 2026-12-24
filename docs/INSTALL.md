@@ -2,6 +2,8 @@
 
 AnyPets is free and open source. It isn't registered with Apple or Microsoft, which costs money, so both systems show a warning the first time you open it. The steps below show how to get past it. Only do this with a copy you got from someone you trust.
 
+Get the newest version from the [download page](https://github.com/delta96040/desktop-pet/releases).
+
 ## Mac
 
 Needs macOS 14 or newer, and an Apple chip (M1 or later).
@@ -52,7 +54,7 @@ Your own pets and settings are kept, in case you come back. To remove those too,
 
 - No permissions are needed. It counts key presses, to know when to settle down, and never reads which keys.
 - It knows where windows are, never what's in them.
-- It only goes online when you open Community. It sends no name or usage data.
+- It goes online only when you open Community, or press Connect in Twitch mode. Community sends no name or usage data. Twitch mode sends only the channel name you typed, and joins as a guest that can only read.
 
 ## The "pet" command, for people who use a terminal
 

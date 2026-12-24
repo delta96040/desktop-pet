@@ -1,4 +1,4 @@
-"""Pets other people made and shared. This is the only window that uses the internet."""
+"""Pets other people made and shared. Apart from Twitch mode, this is the only window that uses the internet."""
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QBuffer, QEvent, QIODevice, QSize, Qt, QUrl

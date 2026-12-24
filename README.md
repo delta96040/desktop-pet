@@ -9,7 +9,7 @@ Desktop pets for Mac and Windows. They walk along your windows, climb the sides 
 - A focus timer, alarms, gentle reminders as often as you like, and a `pet` command that tells you when a long job is done.
 - Free, open source, no account, no tracking.
 
-**[How to install](docs/INSTALL.md)** · [Share a pet](community/README.md)
+**[Download](https://github.com/delta96040/desktop-pet/releases)** · [How to install](docs/INSTALL.md) · [Share a pet](community/README.md)
 
 ## For developers
 

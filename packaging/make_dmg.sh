@@ -6,6 +6,7 @@ if pgrep -f "^[^ ]*dist/AnyPets.app/Contents/MacOS/AnyPets" >/dev/null; then ech
 version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/petapp/__init__.py)
 .venv/bin/pyinstaller --noconfirm --log-level ERROR packaging/app.spec
 codesign --verify --deep --strict dist/AnyPets.app
+.venv/bin/python packaging/check_private.py dist/AnyPets.app
 stage=$(mktemp -d)
 cp -R dist/AnyPets.app "$stage/"
 ln -s /Applications "$stage/Applications"
