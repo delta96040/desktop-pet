@@ -298,7 +298,7 @@ def test_adding_finding_and_removing(library, tmp_path):
     c = add(library, tmp_path, "カエル ../..")
     assert (a, b, c) == ("own-crazy-frog", "own-crazy-frog-2", "own-pet")
     fresh = Library()
-    assert [e.id for e in fresh.entries.values()][:3] == ["shiba", "tabby", "ninja-apprentice"] and fresh.entries[c].name == "カエル ../.."
+    assert [e.id for e in fresh.entries.values()][:3] == ["shiba", "tabby", "little-dragon"] and fresh.entries[c].name == "カエル ../.."
     pet = fresh.entries[a].pet
     assert (pet.name, pet.ink, pet.owner, pet.artist) == ("Crazy frog", "pink", "mine", "Ann")
     bin_ = []
@@ -351,3 +351,19 @@ def test_a_pack_keeps_only_what_we_know(library, tmp_path):
     assert (got.link, got.owner, got.artist) == ("", "other", "<b>Bo</b>") and got.name.startswith("A B") and len(got.name) == 28
     assert sorted(p.name for p in (tmp_path / "x").iterdir()) == ["pet.json", "sheet.png"]
     assert "run" not in json.loads((tmp_path / "x/pet.json").read_text()) and b"HIDDEN" not in (tmp_path / "x/sheet.png").read_bytes()
+
+
+def test_all_thirty_of_our_pets_are_whole(library):
+    ours = [e for e in library.entries.values() if not e.own]
+    assert [e.pet.number for e in ours] == list(range(1, 31)) and all(e.kind for e in ours)
+    for e in ours:
+        assert set(e.pet.clips) == set(MOVES) and e.pet.big.is_file(), e.name
+        floor = {e.pet.clips[k].ground for k in ("idle", "sit", "sleep", "tap")}
+        assert max(floor) - min(floor) <= 14, (e.name, floor)       # nobody sinks or floats when sitting down
+
+
+def test_our_pets_share_as_png(library, tmp_path):
+
+    write_pack(library.entries["slime"].pet, tmp_path / "Slime.petpack")
+    copy = unpack(tmp_path / "Slime.petpack", tmp_path / "out")
+    assert copy.sheet.name == "sheet.png" and copy.pictures == library.entries["slime"].pet.pictures

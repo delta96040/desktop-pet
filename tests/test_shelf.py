@@ -43,10 +43,10 @@ def names(app):
 def test_filters_and_search(app):
     app.open_pets()
     w = app.pets_window
-    assert names(app)[:3] == ["Shiba", "Tabby", "Ninja apprentice"] and names(app)[-1].startswith("Drop a picture")
-    assert [b.text() for b in w.filters.buttons()] == ["All", "Out now", "Animals", "Anime"]
+    assert names(app)[:3] == ["Shiba", "Tabby", "Little dragon"] and names(app)[-1].startswith("Drop a picture")
+    assert [b.text() for b in w.filters.buttons()] == ["All", "Out now", "Animals", "Anime", "Games", "Stories", "Famous"]
     w.filters.buttons()[3].click()
-    assert names(app) == ["Ninja apprentice"]
+    assert names(app) == ["Ninja apprentice", "Gizmo hedgehog", "Storm monk", "Shift kid", "Thunder monk", "Bolt"]
     w.filters.buttons()[0].click()
     w.find.setText("  TAB")
     assert names(app) == ["Tabby"]
@@ -58,7 +58,7 @@ def test_filters_and_search(app):
     app.send_home("tabby")
     assert w.notice.findChild(pets_window.Notice).title.text() == "Every pet is in its box"
     w.notice.findChild(pets_window.Notice).buttons[0].click()
-    assert len(names(app)) == 4
+    assert len(names(app)) == 31
 
 
 def test_the_shelf_fits_any_width_and_the_keys_work(app):

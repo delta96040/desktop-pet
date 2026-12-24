@@ -1,4 +1,4 @@
-"""Reads a pet folder: pet.json and sheet.png. Data only, never code, and never trusted."""
+"""Reads a pet folder: pet.json and sheet.png (or sheet.webp for ours). Data only, never code, and never trusted."""
 import json
 import math
 import struct
@@ -98,11 +98,13 @@ def understand(d: dict, sheet: Path, pet_id: str) -> PetFiles:
 
 
 def picture_size(sheet: Path) -> tuple[int, int]:
-    """Read from the first bytes of a PNG, without opening the whole picture."""
+    """Read from the first bytes of a PNG or WebP, without opening the whole picture."""
     with open(sheet, "rb") as f:
-        start = f.read(24)
+        start = f.read(30)
+    if start[:4] == b"RIFF" and start[8:16] == b"WEBPVP8X":
+        return int.from_bytes(start[24:27], "little") + 1, int.from_bytes(start[27:30], "little") + 1
     if start[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError("not a PNG")
+        raise ValueError("not a picture we know")
     return struct.unpack(">II", start[16:24])
 
 
@@ -111,7 +113,8 @@ def load_pet(folder: Path, pet_id: str) -> PetFiles:
         d = json.loads((folder / "pet.json").read_text("utf-8"))
         if d["format"] != FORMAT:
             raise PetError(f"{line(d.get('name'), 28) or folder.name} was made for a different version of the app.")
-        pet = understand(d, folder / "sheet.png", pet_id)
+        ours = folder / "sheet.webp"
+        pet = understand(d, ours if ours.exists() else folder / "sheet.png", pet_id)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError) as e:
         raise PetError(f"{folder.name} is damaged and can't be opened.") from e
     try:

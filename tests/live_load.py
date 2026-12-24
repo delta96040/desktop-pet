@@ -22,6 +22,7 @@ act, deep = sys.argv[1], "profile" in sys.argv[2:]
 qt = QApplication([])
 qt.setQuitOnLastWindowClosed(False)
 system.start()
+system.idle_seconds = lambda: 0.0        # count as present, or the pet goes to sleep and the reading means nothing
 app = App()
 app.start()
 pet, prof, mark = app.out["tabby"].pet, cProfile.Profile(), [0.0, 0.0]

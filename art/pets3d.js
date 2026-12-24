@@ -1,6 +1,6 @@
 // Original 3D pets for the design mockups. One shared body and set of poses, many characters.
 const NAMES=['','Shiba','Tabby','Little dragon','Slime','Ninja apprentice','Star crew','Gizmo hedgehog','Storm monk','Shift kid','Red panda','Penguin','Frog','Snack thief','Fixer','Thunder monk','Mothlight','Mossback','Star witch','Tiny knight','Mimic chest','Bolt','Sky pirate','Shy alien','Arcade ghost','Monkey King','Cheshire Cat','Dracula','Sherlock Holmes','Gertie','Ferris'];
-const FS=`precision highp float;uniform vec2 R;uniform float T,Y,B;uniform int P;
+const FS=`precision highp float;uniform vec2 R;uniform float T,Y,B,V;uniform int P;
 vec3 hC;float bY,tilt,nod,shut,sq;vec3 hL,hR,fL,fR;
 mat2 r2(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float ell(vec3 p,vec3 r){float a=length(p/r),b=length(p/(r*r));return a*(a-1.)/max(b,1e-4);}
@@ -24,12 +24,16 @@ void pose(){float t=T*2.;bY=0.;tilt=0.;nod=0.;sq=sin(t)*.012;shut=B;
  
 #if CH==4||CH==20||CH==24||CH==30
  if(P==3){bY=0.;sq=.035+sin(T*1.4)*.01;}
+ if(P==4){bY=0.;sq=.022+sin(t)*.012;}
+#endif
+#if CH==9
+ if(P==3||P==4){hL.y+=.16;hR.y+=.16;}
 #endif
 #if CH==29
  if(P==3)bY=-.14;
 #endif
  hC=vec3(0.,1.40+bY+sq*1.5,.03);}
-vec3 gH(){return P==3?vec3(.34,.34+sq,.74):vec3(sin(T*1.3)*.05,1.62+bY,.46);}
+vec3 gH(){return P==3?vec3(.34,.47+sq,.74):vec3(sin(T*1.3)*.05,1.62+bY,.46);}
 vec3 toH(vec3 p){vec3 q=p-hC;q.xy*=r2(tilt);q.yz*=r2(-nod);return q;}
 // ids: 1 body 2 head 3 limbs 4 trim 5 dark 6 light 7 accent 8 skin 9 glow
 vec2 body(vec3 p){vec3 q=p-vec3(0.,.62+bY,0.);
@@ -515,7 +519,7 @@ vec3 colr(vec3 p,float id){vec3 h=toH(p),b=p-vec3(0.,bY,0.);float ax=abs(h.x);ve
 #endif
  return c;}
 vec3 nrm(vec3 p){vec2 e=vec2(.0015,-.0015);return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);}
-void main(){pose();pal();vec2 u=(gl_FragCoord.xy-.5*R)/R.y;vec3 ro=vec3(u.x*2.75,1.17+u.y*2.75,4.),rd=vec3(0.,0.,-1.);
+void main(){pose();pal();vec2 u=(gl_FragCoord.xy-.5*R)/R.y;vec3 ro=vec3(u.x*V,1.17+u.y*V,4.),rd=vec3(0.,0.,-1.);
  ro.yz=(ro-vec3(0.,1.,0.)).yz*r2(-.10)+vec2(1.,0.);rd.yz*=r2(-.10);ro.xz*=r2(Y);rd.xz*=r2(Y);
  float t=1.8;vec2 m=vec2(1.);float near=9.;bool hit=false;for(int i=0;i<110;i++){vec3 p=ro+rd*t;m=map(p);near=min(near,m.x);if(m.x<.0012){hit=true;break;}t+=m.x*.72;if(t>6.6)break;}
  if(!hit){gl_FragColor=vec4(0.);return;}
@@ -540,5 +544,5 @@ function prog(i){if(PR[i])return PR[i];const p=gl.createProgram();for(const[t,s]
  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(NAMES[i]+' link: '+gl.getProgramInfoLog(p));return PR[i]={p,u:n=>gl.getUniformLocation(p,n)}}
 if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW)}
 // Draw character i on a 2D canvas. ss = supersampling, for smooth edges.
-function draw3d(cv,i,{pose=0,yaw=-.35,t=0,ss=2,shut=0}={}){const s=cv.width*ss,{p,u}=prog(i);if(G.width!=s||G.height!=s)G.width=G.height=s;gl.viewport(0,0,s,s);gl.useProgram(p);const a=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
- gl.uniform2f(u('R'),s,s);gl.uniform1f(u('T'),t);gl.uniform1f(u('B'),shut);gl.uniform1f(u('Y'),yaw);gl.uniform1i(u('P'),pose);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);const c=cv.getContext('2d');c.imageSmoothingQuality='high';c.clearRect(0,0,cv.width,cv.height);c.drawImage(G,0,0,cv.width,cv.height)}
+function draw3d(cv,i,{pose=0,yaw=-.35,t=0,ss=2,shut=0,view=2.75}={}){const s=cv.width*ss,{p,u}=prog(i);if(G.width!=s||G.height!=s)G.width=G.height=s;gl.viewport(0,0,s,s);gl.useProgram(p);const a=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+ gl.uniform2f(u('R'),s,s);gl.uniform1f(u('T'),t);gl.uniform1f(u('V'),view);gl.uniform1f(u('B'),shut);gl.uniform1f(u('Y'),yaw);gl.uniform1i(u('P'),pose);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);const c=cv.getContext('2d');c.imageSmoothingQuality='high';c.clearRect(0,0,cv.width,cv.height);c.drawImage(G,0,0,cv.width,cv.height)}

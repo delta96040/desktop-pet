@@ -34,6 +34,16 @@ def is_pack(path: Path) -> bool:
         return False
 
 
+def as_png(sheet: Path) -> bytes:
+    """Our own pets are kept as WebP, but a shared pet always holds a PNG."""
+    if sheet.suffix == ".png":
+        return sheet.read_bytes()
+    out = io.BytesIO()
+    with Image.open(sheet) as im:
+        im.save(out, "PNG")
+    return out.getvalue()
+
+
 def write_pack(pet: PetFiles, file: Path) -> None:
     fresh = file.with_name(file.name + ".part")
     try:
@@ -41,7 +51,7 @@ def write_pack(pet: PetFiles, file: Path) -> None:
             def put(name: str, data: bytes, how: int) -> None:
                 z.writestr(zipfile.ZipInfo(name, DAY), data, how)
             put("pet.json", json.dumps(describe(pet), ensure_ascii=False).encode(), zipfile.ZIP_DEFLATED)
-            put("sheet.png", pet.sheet.read_bytes(), zipfile.ZIP_STORED)
+            put("sheet.png", as_png(pet.sheet), zipfile.ZIP_STORED)
             if pet.big.is_file():
                 put("big.webp", pet.big.read_bytes(), zipfile.ZIP_STORED)
         os.replace(fresh, file)

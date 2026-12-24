@@ -15,8 +15,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 PETS = ROOT / "src/petapp/resources/pets"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-SIZE = 280            # pixels for one square frame, before trimming. Drawn 1:1 on a Retina screen
-POINTS = 140 / SIZE   # screen points per pixel, which makes a pet about 110 points tall
+SIZE = 330            # pixels for one square frame, before trimming. Drawn 1:1 on a Retina screen
+UNIT = 280 / 2.75     # pixels for one unit of the 3D world
+POINTS = 0.5          # screen points per pixel, which makes a pet about 110 points tall
 COLS = 12
 TAU = 2 * math.pi
 FRONT, SIDE = -0.3, 0.95
@@ -35,9 +36,10 @@ CLIPS = {
     "tap": (9, FRONT, 6, TAU / 12, ()),
 }
 BLINK_MS = 130
+HAND_TOP = 2.02       # height of raised hands in the 3D world, see pose 8 in pets3d.js
 
 # Large stills for the app's own windows, in this order: (pose, turn, time, eyes shut)
-BIG, BIG_SIZE = {"idle": (0, FRONT, 0.6, 0), "sit": (4, FRONT, 0.6, 0), "happy": (2, FRONT, 0.35, 1), "sleep": (3, FRONT, 0.6, 1)}, 600
+BIG, BIG_SIZE = {"idle": (0, FRONT, 0.6, 0), "sit": (4, FRONT, 0.6, 0), "happy": (2, FRONT, 0.35, 1), "sleep": (3, FRONT, 0.6, 1)}, 708
 
 
 def frames() -> list[tuple[str, int, float, float, int]]:
@@ -50,13 +52,13 @@ def frames() -> list[tuple[str, int, float, float, int]]:
     return out
 
 
-def render(jobs: list[tuple[int, int, float, float, int]], size: int, cols: int) -> Image.Image:
+def render(jobs: list[tuple[int, int, float, float, int]], size: int, cols: int, view: float = SIZE / UNIT) -> Image.Image:
     """Draw (pet, pose, turn, time, shut) jobs in a grid with a see-through background."""
     rows = math.ceil(len(jobs) / cols)
     page = f"""<!doctype html><body style="margin:0"><script>{(ROOT / 'art/pets3d.js').read_text()}
     {json.dumps(jobs)}.forEach(([pet,pose,yaw,t,shut],i)=>{{const c=document.createElement('canvas');c.width=c.height={size};
     c.style.cssText=`position:absolute;left:${{i%{cols}*{size}}}px;top:${{Math.floor(i/{cols})*{size}}}px`;
-    document.body.append(c);draw3d(c,pet,{{pose,yaw,t,shut}});}});</script>"""
+    document.body.append(c);draw3d(c,pet,{{pose,yaw,t,shut,view:{view}}});}});</script>"""
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "p.html").write_text(page)
         shot = Path(tmp) / "s.png"
@@ -74,10 +76,14 @@ def names() -> list[str]:
     return json.loads(line.split("=", 1)[1].rstrip(";").replace("'", '"'))
 
 
-def hands(cell: Image.Image, box: tuple[int, int, int, int]) -> int:
-    """Top of the raised hands, which are the outermost parts. Ears and hats may be higher."""
-    edge = max(4, round((box[2] - box[0]) * 0.12))
-    return cell.crop((box[0], 0, box[0] + edge, SIZE)).getchannel("A").point(lambda a: 255 * (a > 8)).getbbox()[1]
+def hands(pet: int, cell: Image.Image, box: tuple[int, int, int, int]) -> int:
+    """Where a hanging pet holds on. Ears, hats and things it carries may be higher."""
+    if pet in (4, 20, 24, 29):                                  # no arms to raise: held by the top
+        return box[1]
+    if pet == 30:                                               # claws, which are its outermost parts
+        edge = round((box[2] - box[0]) * 0.12)
+        return cell.crop((box[0], 0, box[0] + edge, SIZE)).getchannel("A").point(lambda a: 255 * (a > 8)).getbbox()[1]
+    return round(SIZE / 2 - (HAND_TOP - 1.17) * UNIT)           # the pose puts everyone else's hands here
 
 
 def bake(pet: int) -> None:
@@ -108,7 +114,7 @@ def bake(pet: int) -> None:
         feet = max(b[3] for b in boxes[start:start + n]) - top
         high = min(b[1] for b in boxes[start:start + n]) - top
         if name == "hang":
-            high = hands(cells[start], boxes[start]) - top
+            high = hands(pet, cells[start], boxes[start]) - top
         reach = max(b[2] for b in boxes[start:start + n]) - SIZE // 2
         clips[name] = {"first": start, "ms": ms, "ground": feet, "top": high, "reach": reach}
         start += n
@@ -116,13 +122,13 @@ def bake(pet: int) -> None:
     name = names()[pet]
     folder = PETS / name.lower().replace(" ", "-")
     folder.mkdir(parents=True, exist_ok=True)
-    sheet.save(folder / "sheet.png", optimize=True)
+    sheet.save(folder / "sheet.webp", quality=90, alpha_quality=100, method=6)
     (folder / "pet.json").write_text(json.dumps({
         "format": 1, "name": name, "number": pet, "cell": [w, h], "columns": COLS, "points": round(POINTS, 5),
         "clips": clips,
         "credit": {"artist": "The project", "licence": "CC BY 4.0", "owner": "mine", "made": "Rendered from art/pets3d.js"},
     }, indent=1) + "\n")
-    kb = (folder / "sheet.png").stat().st_size // 1024
+    kb = (folder / "sheet.webp").stat().st_size // 1024
     print(f"{name}: {len(cells)} pictures, cell {w}x{h}, {kb} KB on disk, {w * h * 4 * len(cells) / 1e6:.0f} MB when loaded")
 
 
