@@ -54,14 +54,13 @@ WHY_HIDDEN = {"full screen": "Hidden while an app fills the screen", "app": "Hid
 
 
 class Tray(QSystemTrayIcon):
-    def __init__(self, names: dict[str, str], hide_keys: str, app: "App") -> None:
+    def __init__(self, hide_keys: str, app: "App") -> None:
         super().__init__(tray_icon())
-        self.names, self.hide_keys, self.menu = names, hide_keys, QMenu()
+        self.hide_keys, self.menu = hide_keys, QMenu()
         self.why = self.menu.addAction("")
         self.why.setEnabled(False)
-        self.lines = {pet_id: self.menu.addAction("", lambda pet_id=pet_id: app.toggle(pet_id)) for pet_id in names}
-        self.full = self.menu.addAction("Send one home to bring out another")
-        self.full.setEnabled(False)
+        self.menu.addAction("Open your pets", app.open_pets)
+        self.menu.addAction("Add a pet", app.open_add)
         self.menu.addSeparator()
         self.focus_line = self.menu.addAction("", lambda: app.focus_items()[0].action())
         self.menu.addAction("Focus timer", app.open_focus)
@@ -80,19 +79,16 @@ class Tray(QSystemTrayIcon):
         self.menu.addAction("Quit", app.quit)
         self.menu.aboutToShow.connect(lambda: self.show_focus(app.desk.focus))
         self.setContextMenu(self.menu)
+        if sys.platform != "darwin":              # on Windows a plain click opens the app
+            self.activated.connect(lambda why: app.open_pets() if why == self.ActivationReason.Trigger else None)
 
     def show_focus(self, focus: Focus) -> None:
         self.focus_line.setText("Stop focus" if focus.running else f"Start {focus.minutes} min focus")
         self.setToolTip("Desktop pets")
 
-    def show_state(self, out: set[str], full: bool, hidden: str, quiet: bool) -> None:
+    def show_state(self, any_out: bool, hidden: str, quiet: bool) -> None:
         self.why.setText(WHY_HIDDEN.get(hidden, ""))
-        self.why.setVisible(hidden in WHY_HIDDEN and bool(out))
-        for pet_id, line in self.lines.items():
-            name = self.names[pet_id]
-            line.setText(f"Send {name} home" if pet_id in out else f"Bring {name} out")
-            line.setEnabled(pet_id in out or not full)
-        self.full.setVisible(full and len(out) < len(self.names))
+        self.why.setVisible(hidden in WHY_HIDDEN and any_out)
         self.hide_line.setText(f"{'Show' if hidden == 'asked' else 'Hide'} all pets ({self.hide_keys})")
-        self.hide_line.setEnabled(bool(out) and hidden in ("", "asked"))
+        self.hide_line.setEnabled(any_out and hidden in ("", "asked"))
         self.quiet_line.setChecked(quiet)

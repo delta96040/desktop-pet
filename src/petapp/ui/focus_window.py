@@ -1,12 +1,12 @@
 """The Focus window: how long, a clock, and a match that burns down beside your pet."""
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtCore import QEvent, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from petapp import paths
 from petapp.features.focus import LENGTHS, Focus, clock
 from petapp.ui import theme
 from petapp.ui.match import draw_match
@@ -35,14 +35,15 @@ class Portrait(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.pet, self.pose, self.image = "", "idle", QImage()
+        self.file: Path | None = None
+        self.pose, self.image = "idle", QImage()
         self.setMinimumWidth(260)
 
-    def set(self, pet: str, pose: str) -> None:
-        if pet != self.pet:
-            self.image = QImage(str(paths.resources() / "pets" / pet / "big.webp"))
-        if (pet, pose) != (self.pet, self.pose):
-            self.pet, self.pose = pet, pose
+    def set(self, file: Path, pose: str) -> None:
+        if file != self.file:
+            self.image = QImage(str(file))
+        if (file, pose) != (self.file, self.pose):
+            self.file, self.pose = file, pose
             self.update()
 
     def paintEvent(self, _event) -> None:
@@ -58,7 +59,7 @@ class Portrait(QWidget):
 
 
 class FocusWindow(QWidget):
-    def __init__(self, focus: Focus, portrait: Callable[[], tuple[str, str]], start: Callable[[int], None],
+    def __init__(self, focus: Focus, portrait: Callable[[], tuple[Path, str]], start: Callable[[int], None],
                  stop: Callable[[], None]) -> None:
         super().__init__()
         self.setObjectName("page")
@@ -120,7 +121,7 @@ class FocusWindow(QWidget):
         self.refresh()
 
     def refresh(self) -> None:
-        f, now, (pet, name) = self.focus, time.time(), self.who()
+        f, now, (file, name) = self.focus, time.time(), self.who()
         if f.running:
             self.note, text, pose = "", "Messages wait until the end.", "sit"
         else:
@@ -137,7 +138,7 @@ class FocusWindow(QWidget):
         self.lengths.button(f.minutes).setChecked(True)
         for b in self.lengths.buttons():
             b.setEnabled(not f.running)
-        self.picture.set(pet, pose)
+        self.picture.set(file, pose)
 
     def changeEvent(self, e) -> None:
         if e.type() == QEvent.Type.ThemeChange:   # light and dark can change while it's open

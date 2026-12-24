@@ -1,11 +1,16 @@
-"""Reads a pet folder: pet.json and sheet.png. Data only, never code."""
+"""Reads a pet folder: pet.json and sheet.png. Data only, never code, and never trusted."""
 import json
+import math
+import struct
 from dataclasses import dataclass
 from pathlib import Path
 
-from petapp.engine.clips import Clip
+from petapp.engine.clips import STAND_IN, Clip
+from petapp.pets import labels
 
 FORMAT = 1
+OWNERS = ("mine", "free", "other")     # made it myself, free to share, someone else's
+MOVES = ("idle", *STAND_IN)
 
 
 class PetError(Exception):
@@ -21,6 +26,13 @@ class PetFiles:
     columns: int
     points: float  # screen points per picture pixel
     clips: dict[str, Clip]
+    number: int = 0
+    ink: str = "teal"
+    shape: str = "circle"
+    artist: str = ""
+    licence: str = ""
+    owner: str = "other"
+    link: str = ""
 
     # sizes in screen points
     @property
@@ -40,20 +52,75 @@ class PetFiles:
         c = self.clips.get("hang")
         return (c.ground - c.top) * self.points if c else self.tall
 
+    @property
+    def big(self) -> Path:
+        return self.sheet.with_name("big.webp")
+
+    @property
+    def pictures(self) -> int:
+        return max(c.first + len(c.ms) for c in self.clips.values())
+
+
+def line(text: object, most: int) -> str:
+    """One short line of plain text."""
+    return " ".join("".join(c if c.isprintable() else " " for c in str(text or "")).split())[:most]
+
+
+def whole(value: object, low: int, high: int) -> int:
+    n = int(value)
+    if not low <= n <= high:
+        raise ValueError(f"{n} is out of range")
+    return n
+
+
+def understand(d: dict, sheet: Path, pet_id: str) -> PetFiles:
+    """Checks every number, and drops everything we don't know."""
+    w, h = d["cell"]
+    w, h = whole(w, 1, 1024), whole(h, 1, 1024)
+    points = float(d["points"])
+    if not (math.isfinite(points) and 0 < points <= 20 and w * points <= 1200 and h * points <= 1200):
+        raise ValueError("the size makes no sense")
+    clips = {}
+    for k in MOVES:
+        if (c := d["clips"].get(k)) and c["ms"]:
+            clips[k] = Clip(whole(c["first"], 0, 5000), tuple(max(20, min(60_000, int(m))) for m in c["ms"][:600]),
+                            whole(c["ground"], 1, h), whole(c["top"], 0, h - 1), whole(c.get("reach", 0), 0, w))
+            if clips[k].top >= clips[k].ground:
+                raise ValueError("upside down")
+    number = whole(d.get("number", 0), 0, 9999)
+    ink, shape = labels.look(number, str(d.get("ink")), str(d.get("shape")))
+    credit = d.get("credit") if isinstance(d.get("credit"), dict) else {}
+    link = line(credit.get("link"), 300)
+    return PetFiles(pet_id, line(d["name"], 28) or "Pet", sheet, (w, h), whole(d["columns"], 1, 200), points, clips,
+                    number, ink, shape, line(credit.get("artist"), 60), line(credit.get("licence"), 60),
+                    credit.get("owner") if credit.get("owner") in OWNERS else "other",
+                    link if link.startswith("https://") else "")
+
+
+def picture_size(sheet: Path) -> tuple[int, int]:
+    """Read from the first bytes of a PNG, without opening the whole picture."""
+    with open(sheet, "rb") as f:
+        start = f.read(24)
+    if start[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a PNG")
+    return struct.unpack(">II", start[16:24])
+
 
 def load_pet(folder: Path, pet_id: str) -> PetFiles:
     try:
         d = json.loads((folder / "pet.json").read_text("utf-8"))
         if d["format"] != FORMAT:
-            raise PetError(f"{d.get('name', folder.name)} was made for a different version of the app.")
-        clips = {k: Clip(int(c["first"]), tuple(max(20, int(m)) for m in c["ms"]), int(c["ground"]), int(c["top"]),
-                         int(c.get("reach", 0)))
-                 for k, c in d["clips"].items() if c["ms"]}
-        w, h = d["cell"]
-        pet = PetFiles(pet_id, str(d["name"]), folder / "sheet.png", (int(w), int(h)),
-                       int(d["columns"]), float(d["points"]), clips)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            raise PetError(f"{line(d.get('name'), 28) or folder.name} was made for a different version of the app.")
+        pet = understand(d, folder / "sheet.png", pet_id)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError) as e:
         raise PetError(f"{folder.name} is damaged and can't be opened.") from e
-    if "idle" not in clips or not pet.sheet.is_file():
-        raise PetError(f"{pet.name} is missing some of its pictures.")
+    try:
+        wide, high = picture_size(pet.sheet)
+        there = min(high // pet.cell[1] * pet.columns, 5000) if wide >= pet.columns * pet.cell[0] else 0
+    except (OSError, ValueError, struct.error):
+        there = 0
+    if "idle" not in pet.clips or there == 0:
+        raise PetError(f"{pet.name} is missing its pictures.")
+    if (gone := pet.pictures - there) > 0:
+        raise PetError(f"{pet.name} is missing {gone} picture{'s' if gone > 1 else ''}.")
     return pet

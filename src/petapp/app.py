@@ -2,9 +2,10 @@
 import sys
 import time
 from dataclasses import replace
+from pathlib import Path
 
-from PySide6.QtCore import QTimer
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QEvent, QTimer
+from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtWidgets import QApplication
 
 from petapp import paths, store
@@ -14,12 +15,15 @@ from petapp.engine.brain import LEVELS
 from petapp.engine.pet import Pet
 from petapp.engine.quiet import Quiet, Rules, Signals, Verdict
 from petapp.engine.world import World
-from petapp.pets.loader import load_pet
+from petapp.pets.library import Library
 from petapp.platform import system
 from petapp.platform.base import Item
+from petapp.ui.add_window import AddWindow
+from petapp.ui.box import still
 from petapp.ui.focus_window import FocusWindow
 from petapp.ui.link import Link
 from petapp.ui.pet_window import PetWindow
+from petapp.ui.pets_window import PetsWindow
 from petapp.ui.tray import Tray
 from petapp.ui.watcher import Watcher
 
@@ -36,13 +40,17 @@ class App:
         limit = self.saved.get("max_out")
         self.max_out = limit if isinstance(limit, int) and limit > 0 else MAX_OUT
         self.out: dict[str, PetWindow] = {}
+        self.library = Library()
+        self.library.clear_bench()
         self.quiet = Quiet(Rules.read(self.saved.get("quiet"), system.USUAL_APPS))
         self.verdict, self.ticked = Verdict(), time.perf_counter()
         self.watcher = Watcher(lambda: [] if self.verdict.hidden else [w.pet for w in self.out.values()], self.use_world)
         self.desk = Desk(self.saved.get("focus"), self.saved.get("nudges"), lambda: self.out, self.desk_changed, self.open_focus)
         self.focus_window: FocusWindow | None = None
-        self.link = Link(self.desk.heard)
-        self.tray = Tray(self.pet_names(), system.HIDE_KEYS, self)
+        self.pets_window: PetsWindow | None = None
+        self.add_window: AddWindow | None = None
+        self.link = Link(self.heard)
+        self.tray = Tray(system.HIDE_KEYS, self)
         app = QGuiApplication.instance()
         self.settle = QTimer(singleShot=True, interval=300, timeout=self.watcher.use_screens)
         for signal in (app.screenAdded, app.screenRemoved, app.primaryScreenChanged):
@@ -57,18 +65,13 @@ class App:
         found = self.saved.get(name)
         return found if isinstance(found, dict) else {}
 
-    def pet_names(self) -> dict[str, str]:
-        """Pet folders and the names people see."""
-        folders = sorted(p.parent for p in (paths.resources() / "pets").glob("*/pet.json"))
-        return {f.name: load_pet(f, f.name).name for f in folders}
-
     def start(self) -> None:
         self.tray.show()
         self.link.listen()
         self.look_around()
         system.hide_hotkey(self.hide_or_show)
         first_time = not self.kept
-        for pet_id in self.tray.names:
+        for pet_id in list(self.library.entries):
             if self.kept.get(pet_id, {}).get("out", first_time and pet_id == FIRST):
                 self.bring_out(pet_id)
         self.show_state()
@@ -79,9 +82,10 @@ class App:
     def bring_out(self, pet_id: str) -> bool:
         if pet_id in self.out:
             return True
-        if len(self.out) >= self.max_out:
+        entry = self.library.entries.get(pet_id)
+        if len(self.out) >= self.max_out or entry is None or entry.pet is None:
             return False
-        files = load_pet(paths.resources() / "pets" / pet_id, f"builtin:{pet_id}")
+        files = entry.pet
         kept, world = self.kept.get(pet_id, {}), self.watcher.world
         x, y = self.starting_point(kept, world)
         level = kept.get("level") if kept.get("level") in LEVELS else "Calm"
@@ -118,8 +122,57 @@ class App:
             self.save()
 
     def show_state(self) -> None:
-        self.tray.show_state(set(self.out), len(self.out) >= self.max_out, self.verdict.hidden, self.quiet.rules.on)
+        self.tray.show_state(bool(self.out), self.verdict.hidden, self.quiet.rules.on)
         self.tray.show_focus(self.desk.focus)
+        if self.pets_window:
+            self.pets_window.show_out()
+
+    # the shelf
+    def picture(self, pet_id: str, pose: str = "idle") -> QImage:
+        return still(self.library.entries[pet_id].folder / "big.webp", pose)
+
+    def bring_forward(self, window) -> None:
+        window.show()
+        window.raise_()
+        window.activateWindow()
+        system.come_forward()
+
+    def open_pets(self) -> None:
+        if self.pets_window is None:
+            self.pets_window = PetsWindow(self, self.open_add)
+        self.pets_window.show_out()
+        self.bring_forward(self.pets_window)
+
+    def open_add(self, path: Path | None = None) -> None:
+        if self.add_window is None:
+            self.add_window = AddWindow(self.library, self.pet_added)
+        self.bring_forward(self.add_window)
+        if path:
+            self.add_window.open(path)
+
+    def pet_added(self, pet_id: str) -> None:
+        self.pets_changed()
+        self.open_pets()
+        self.pets_window.show_new(pet_id)
+
+    def pets_changed(self) -> None:
+        if self.pets_window:
+            self.pets_window.reload()
+
+    def forget(self, pet_id: str) -> None:
+        """A pet was thrown away."""
+        self.kept.pop(pet_id, None)
+        self.pets_changed()
+        self.save()
+
+    def heard(self, message: dict) -> None:
+        """From the `pet` command, or from opening the app or a pet file again."""
+        if message.get("do") == "hello":
+            self.open_pets()
+        elif message.get("do") == "open" and isinstance(message.get("path"), str):
+            self.open_add(Path(message["path"]))
+        else:
+            self.desk.heard(message)
 
     def starting_point(self, kept: dict, world: World) -> tuple[float, float]:
         """A little above where it was last time, or dropping in from the top of the main screen."""
@@ -205,15 +258,13 @@ class App:
         if self.focus_window is None:
             self.focus_window = FocusWindow(self.desk.focus, self.portrait, self.start_focus, self.stop_focus)
         self.focus_window.refresh()
-        self.focus_window.show()
-        self.focus_window.raise_()
-        self.focus_window.activateWindow()
-        system.come_forward()
+        self.bring_forward(self.focus_window)
 
-    def portrait(self) -> tuple[str, str]:
-        """The pet in the Focus window: its folder name and its name."""
-        pet_id = self.desk.focus.pet if self.desk.focus.pet in self.tray.names else next(iter(self.out), FIRST)
-        return pet_id, self.tray.names.get(pet_id, "")
+    def portrait(self) -> tuple[Path, str]:
+        """The pet in the Focus window: its large pictures and its name."""
+        entries = self.library.entries
+        entry = entries.get(self.desk.focus.pet) or entries.get(next(iter(self.out), FIRST)) or entries[FIRST]
+        return entry.folder / "big.webp", entry.name
 
     def switch_nudge(self, kind: str, on: bool) -> None:
         self.desk.nudges.switch(kind, on)
@@ -249,14 +300,33 @@ class App:
         QApplication.quit()
 
 
+class PetApplication(QApplication):
+    """On a Mac, double-clicking a pet file arrives as an event, sometimes before the app is ready."""
+    app: App | None = None
+    waiting: Path | None = None
+
+    def event(self, e) -> bool:
+        if e.type() == QEvent.Type.FileOpen and e.file():
+            if self.app:
+                self.app.open_add(Path(e.file()))
+            else:
+                self.waiting = Path(e.file())
+            return True
+        return super().event(e)
+
+
 def main() -> int:
-    qt = QApplication(sys.argv[:1])
+    qt = PetApplication(sys.argv[:1])
     qt.setApplicationName(paths.NAME)
     qt.setQuitOnLastWindowClosed(False)
     system.start()
-    if send({"do": "hello"}):                     # already open, so one is enough
+    file = next((Path(a).absolute() for a in sys.argv[1:] if Path(a).suffix.lower() == ".petpack" and Path(a).exists()), None)
+    if send({"do": "open", "path": str(file)} if file else {"do": "hello"}):      # already open, so one is enough
         return 0
     app = App()
     app.start()
+    qt.app = app
+    if file := file or qt.waiting:
+        app.open_add(file)
     qt.aboutToQuit.connect(app.save)
     return qt.exec()

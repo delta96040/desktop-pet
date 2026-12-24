@@ -18,4 +18,9 @@ files = COLLECT(exe, command, b.binaries, b.datas, a.binaries, a.datas, name="De
 if mac:
     app = BUNDLE(files, name="DesktopPet.app", bundle_identifier="local.desktoppet.dev", info_plist={
         "LSUIElement": True, "LSMinimumSystemVersion": "14.0", "NSHighResolutionCapable": True,
-        "CFBundleShortVersionString": "0.1.0"})
+        "CFBundleShortVersionString": "0.1.0",
+        "CFBundleDocumentTypes": [{"CFBundleTypeName": "Desktop pet", "CFBundleTypeRole": "Viewer", "LSHandlerRank": "Owner",
+                                   "LSItemContentTypes": ["local.desktoppet.petpack"]}],
+        "UTExportedTypeDeclarations": [{"UTTypeIdentifier": "local.desktoppet.petpack", "UTTypeDescription": "Desktop pet",
+                                        "UTTypeConformsTo": ["public.data"],
+                                        "UTTypeTagSpecification": {"public.filename-extension": ["petpack"]}}]})

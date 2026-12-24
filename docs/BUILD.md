@@ -101,6 +101,7 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 - **2 Windows as terrain:** done on Mac, and checked on GitHub's Windows computer (`tests/live_ride.py`: lands on a real window, rides it, falls when it closes). Pets walk along visible window tops, climb sides, jump up to 200 points to catch a window, hang from the bottom, and hop off. Up to three out: tabby, Shiba, ninja.
 - **3 Quiet Engine:** done on Mac. 90 tests, and `tests/live_quiet.py` 6 of 6. Load from `tests/live_load.py`: 0.9% sitting, 4.5 to 4.8% walking. That is close to the 5% limit, so measure again after every milestone. `engine/quiet.py` decides everything; `platform/` only reports. "Stay quiet while I work" starts on, as in the approved mockup, and is in the menu bar menu until Settings exists.
 - **4 Useful:** done on Mac. Focus sessions (saved end time, burning match, a drink at the break), four reminders, and the `pet` command (`pet run -- make build`, `pet say "text"`), which ships inside the app. 123 tests, plus `tests/live_command.py` on the packaged app.
+- **5 Bring your own:** done on Mac. Shimeji packs (English and Japanese settings, or none), GIF, APNG, WebP, sprite sheets, folders of named pictures and single pictures. The Pets shelf, "Add a pet", repair, and `.petpack` files. 182 tests. `tests/run.sh` runs them side by side.
 - All ten moves exist for the shared body. Pets 1, 2, 5, 17 and 25 were looked at. Still to do: the rest, and the five with their own bodies.
 - Pet pictures now come from `art/pets3d.js`, not the mockup copy.
 
@@ -116,6 +117,12 @@ Working order is in SPEC.md. After each: it runs, the tests pass, look at it on 
 - Load changes with the Mac's processor speed: walking measured 4.1 to 6.0% on the same day. Compare two versions side by side, never one reading against an old one.
 - Reminders sit in the menu bar menu until Settings exists. "Focus timer" there opens the Focus window; clicking the match sign does too.
 - `tests/draw_screens.py` draws every window in light and dark without showing it.
+
+- **Imports never touch the disk by a name from the file.** Zips are read in memory with limits, pictures go through five known readers only, settings with a document type are refused, and formulas in Shimeji settings are never worked out. Packs we open are drawn again and rewritten from what we understood.
+- The standard Shimeji poses, anchors and timings come from the real `actions.xml` of shimeji-ee. **The Japanese names are from memory and unchecked,** and no real artist's pack has been tried, because we don't download them. The user's own packs are the real test.
+- Shimeji pictures face left, ours face right, so they are mirrored. "Turn it around" fixes a pet that walks backwards.
+- Labels use a font each system already has (Futura Condensed on Mac, Impact on Windows) until the shared one is chosen.
+- `tests/draw_shelf.py` draws the Pets and Add windows. Lay windows out with `WA_DontShowOnScreen`; a bare `grab()` hides layout mistakes.
 
 **Not proven yet:** a person dragging, throwing and pressing the shortcut; a second screen; the Windows app on a real PC.
 

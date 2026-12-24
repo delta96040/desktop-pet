@@ -1,4 +1,4 @@
-"""Checks the packaged app and its `pet` command together, in about 10 seconds.
+"""Checks the packaged app and its `pet` command together, in about 15 seconds.
 
 usage: live_command.py <app program> <pet program>
 """
@@ -38,6 +38,15 @@ code, said, _ = call("run", "--", *quick)
 check("a failing command keeps its result", code == 3 and not said, said)
 second = subprocess.run([app], env=env, timeout=20)
 check("opening the app twice leaves one", second.returncode == 0 and running.poll() is None)
+sys.path[:0] = [str(Path(__file__).resolve().parent.parent / "src")]
+from petapp import paths
+from petapp.pets.loader import load_pet
+from petapp.pets.pack import write_pack
+write_pack(load_pet(paths.resources() / "pets/shiba", "shiba"), Path(data, "Shiba.petpack"))
+third = subprocess.run([app, str(Path(data, "Shiba.petpack"))], env=env, timeout=20)
+time.sleep(3)
+made = list(Path(data, "making").glob("*/pet.json"))
+check("opening a pet file shows it in the running app", third.returncode == 0 and running.poll() is None and len(made) == 1)
 running.terminate()
 running.wait(5)
-sys.exit(0 if all(good) and len(good) == 4 else 1)
+sys.exit(0 if all(good) and len(good) == 5 else 1)

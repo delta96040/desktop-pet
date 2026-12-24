@@ -31,7 +31,7 @@ for i, scheme in enumerate((Qt.ColorScheme.Light, Qt.ColorScheme.Dark)):
         f = Focus()
         if running:
             f.start(25, "tabby", time.time() - 560)
-        w = FocusWindow(f, lambda: ("tabby", "Tabby"), lambda m: None, lambda: None)
+        w = FocusWindow(f, lambda: (paths.resources() / "pets/tabby/big.webp", "Tabby"), lambda m: None, lambda: None)
         w.ensurePolished()
         p.drawPixmap(20 + i * 780, 20 + j * 400, w.grab())
 files = load_pet(paths.resources() / "pets/tabby", "tabby")

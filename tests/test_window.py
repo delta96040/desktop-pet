@@ -37,6 +37,10 @@ def app(monkeypatch, tmp_path):
         a.send_home(pet_id)
     a.link.close()
     a.desk.hide()
+    for w in (a.pets_window, a.add_window, a.focus_window):
+        if w:
+            w.close()
+            w.deleteLater()
 
 
 class Easy(app_module.App):
@@ -44,8 +48,10 @@ class Easy(app_module.App):
     window = property(lambda self: self.out["tabby"])
     pet = property(lambda self: self.window.pet)
 
-    def line(self, pet_id="tabby"):
-        return self.tray.lines[pet_id]
+    def box(self, pet_id="tabby"):
+        if not self.pets_window:
+            self.open_pets()
+        return self.pets_window.boxes[pet_id]
 
 
 DESKTOP: list[Window] = []
@@ -107,9 +113,9 @@ def test_menu_changes_level_and_sends_home(app, monkeypatch):
     assert [i.text for i in shown[1] if i.ticked] == ["Playful"]
     assert store.load(app.file)["pets"]["tabby"]["level"] == "Playful"
     shown[1][-1].action()
-    assert not app.out and app.line().text() == "Bring Tabby out"
-    app.line().trigger()
-    assert app.window.isVisible() and app.line().text() == "Send Tabby home"
+    assert not app.out and not app.box().is_out
+    app.box().click()
+    assert app.window.isVisible() and app.box().is_out
     assert app.pet.brain.level == "Playful"
 
 
@@ -141,15 +147,17 @@ def test_first_version_settings_still_work(app):
 
 def test_three_out_but_never_four(app):
     for pet_id in ("shiba", "ninja-apprentice"):
-        app.line(pet_id).trigger()
+        app.box(pet_id).click()
     assert len(app.out) == 3
     app.max_out = 2
     app.toggle("shiba")
     app.toggle("shiba")
     assert set(app.out) == {"tabby", "ninja-apprentice"}
-    assert not app.line("shiba").isEnabled() and app.tray.full.isVisible() and app.line().isEnabled()
-    app.send_home("tabby")
-    assert app.line("shiba").isEnabled() and not app.tray.full.isVisible()
+    app.box("shiba").click()
+    assert "shiba" not in app.out and app.pets_window.word.text().startswith("2 pets are out")
+    app.box("tabby").click()
+    app.box("shiba").click()
+    assert set(app.out) == {"shiba", "ninja-apprentice"} and not app.pets_window.word.text()
 
 
 def test_everyone_out_comes_back_next_time(app):

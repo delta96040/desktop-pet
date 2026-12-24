@@ -1,6 +1,6 @@
 """Colours, fonts and controls from DESIGN.md."""
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QGuiApplication
+from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication
 
 RED, PAPER, INK, WOOD, INK_LINK = "#CF3A2B", "#FBF1DC", "#23202B", "#E6C98D", "#A32A1E"
 LIGHT = {"window": "#FFFFFF", "side": "#DFE3E6", "button": "#ECECF0", "line": "#C9CBD2", "text": "#1C1C20",
@@ -23,6 +23,19 @@ def font(size: int, weight: QFont.Weight = QFont.Weight.Normal, digits: bool = F
     return f
 
 
+def label_font(size: int) -> QFont:
+    """The heavy condensed face on box labels. Each system has one; a shared one is still to be chosen."""
+    if "Condensed ExtraBold" in QFontDatabase.styles("Futura"):
+        f = QFontDatabase.font("Futura", "Condensed ExtraBold", 12)
+    else:
+        f = QFont(["Impact", "Haettenschweiler", QGuiApplication.font().family()])
+        if not QFontDatabase.hasFamily("Impact"):
+            f.setWeight(QFont.Weight.Black)
+            f.setStretch(75)
+    f.setPixelSize(size)
+    return f
+
+
 def sheet() -> str:
     c = colours()
     return f"""
@@ -39,4 +52,19 @@ def sheet() -> str:
     QPushButton#main:focus, QPushButton:checked:focus {{ border-color: {c['text']}; }}
     QPushButton:disabled {{ color: {c['off']}; }}
     QPushButton:checked:disabled {{ color: #FFFFFF; }}
+    QPushButton#main:disabled {{ background: {c['button']}; color: {c['off']}; }}
+    QPushButton#filter {{ background: transparent; color: {c['second']}; padding: 4px 9px; }}
+    QPushButton#filter:hover {{ color: {c['text']}; border-color: transparent; }}
+    QPushButton#filter:checked {{ color: {c['text']}; font-weight: 600; }}
+    QPushButton#filter:focus {{ border-color: {c['link']}; }}
+    QLineEdit {{ background: {c['window']}; color: {c['text']}; border: 1px solid {c['off']}; border-radius: 3px;
+                 padding: 6px 9px; selection-background-color: {RED}; selection-color: #FFFFFF; }}
+    QLineEdit:focus {{ border: 2px solid {c['link']}; padding: 5px 8px; }}
+    QRadioButton {{ color: {c['text']}; spacing: 9px; padding: 2px 0; background: transparent; }}
+    QRadioButton::indicator {{ width: 14px; height: 14px; border-radius: 8px; border: 1px solid {c['off']}; background: {c['window']}; }}
+    QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 5px solid {RED}; background: #FFFFFF; }}
+    QRadioButton::indicator:focus {{ border-color: {c['link']}; }}
+    QScrollArea, QWidget#shelf, QWidget#form {{ background: {c['window']}; border: none; }}
+    QFrame#drop {{ background: {c['window']}; border: 2px solid {c['line']}; border-radius: 3px; }}
+    QFrame#drop[over="true"] {{ border-color: {RED}; }}
     """
